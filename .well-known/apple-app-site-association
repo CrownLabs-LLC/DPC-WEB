@@ -1,0 +1,13 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["6HNCCV3HRY.com.brandilu.DPC"],
+        "components": [
+          { "/": "/app", "comment": "Open the App link in Pour reminder emails" },
+          { "/": "/app/*" }
+        ]
+      }
+    ]
+  }
+}
