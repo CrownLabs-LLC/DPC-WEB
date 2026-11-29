@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.brandilu.dpc",
+      "sha256_cert_fingerprints": [
+        "F8:97:8E:DA:80:44:5C:20:8F:40:05:65:52:C9:F1:B0:BD:83:84:93:87:56:DC:DA:C9:7B:75:88:72:1B:D1:2E"
+      ]
+    }
+  }
+]
