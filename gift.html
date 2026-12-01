@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
+<title>Give a membership | Downtown Pour Collective</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/pour-partner-invitation.v1.css">
+<link rel="stylesheet" href="/assets/gift.v1.css">
+<script id="turnstile-api-script" src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+<script src="/assets/gift.v1.js" defer></script>
+</head>
+<body>
+<header id="site-header"><a href="/">Downtown Pour Collective</a></header>
+<main>
+<h1 id="page-title">Give a membership</h1>
+<div id="status" role="status" aria-live="polite">Loading…</div>
+<p id="gift-unavailable" hidden>Gift memberships aren't available yet. Please check back soon.</p>
+<form id="gift-form" hidden novalidate>
+<fieldset>
+<legend>Circle</legend>
+<label class="choice"><input type="radio" name="circle" value="tap" required><span>Tap Circle</span></label>
+<label class="choice"><input type="radio" name="circle" value="cellar"><span>Cellar Circle</span></label>
+<label class="choice"><input type="radio" name="circle" value="reserve"><span>Reserve Circle</span></label>
+</fieldset>
+<fieldset>
+<legend>Length</legend>
+<label class="choice"><input type="radio" name="term" value="1" required><span>1 month</span></label>
+<label class="choice"><input type="radio" name="term" value="3"><span>3 months</span></label>
+</fieldset>
+<label for="buyer-name">Your name</label>
+<input id="buyer-name" type="text" autocomplete="name" maxlength="120" required>
+<label for="buyer-email">Your email</label>
+<input id="buyer-email" type="email" autocomplete="email" maxlength="254" required>
+<p class="note">We'll email you a private link to share with the person you have in mind. Whoever claims it first receives the membership.</p>
+<label for="personal-message">Personal message (optional)</label>
+<textarea id="personal-message" maxlength="300" rows="4"></textarea>
+<p class="note"><span id="message-count">0</span>/300 characters</p>
+<label class="choice" id="terms-choice"><input id="buyer-terms" type="checkbox" required><span>I agree to the <a id="buyer-terms-link" target="_blank" rel="noopener noreferrer">gift purchase terms</a>.</span></label>
+<div id="turnstile-slot" class="turnstile-wrap"></div>
+<p class="note">You'll review the total and pay on the next page.</p>
+<button id="gift-submit" class="button" type="submit" disabled>Continue to payment</button>
+<p id="form-error" class="error" role="alert" hidden></p>
+</form>
+</main>
+<footer><a href="/privacy">Privacy policy</a> · <a href="/support">Need help?</a><br><a href="/privacy-choices">Do Not Sell or Share My Personal Information</a></footer>
+</body>
+</html>

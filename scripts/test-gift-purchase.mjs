@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import vm from 'node:vm';
+
+const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
+const [page, confirmation, script, vercelSource, sitemap, home, join] = await Promise.all([
+  read('gift.html'), read('gift-confirmation.html'), read('assets/gift.v1.js'), read('vercel.json'),
+  read('sitemap.xml'), read('index.html'), read('join.html'),
+]);
+
+const sandbox = { window: {} };
+vm.runInNewContext(script, sandbox);
+const gift = sandbox.window.DPC_GIFT;
+
+assert.equal(gift.endpointForHost('www.downtownpourcollective.com'),
+  'https://ebiuspbgzggrdiaswpcc.supabase.co/functions/v1/gift-checkout');
+assert.equal(gift.endpointForHost('localhost'), 'https://hohbsqkmrlhkstojfdgx.supabase.co/functions/v1/gift-checkout');
+assert.equal(gift.endpointForHost('dpc-web-git-x-brandis-projects-65a11cb6.vercel.app'),
+  'https://hohbsqkmrlhkstojfdgx.supabase.co/functions/v1/gift-checkout');
+for (const host of ['evil.example', 'downtownpourcollective.com.evil.example', 'other-brandis-projects-65a11cb6.vercel.app']) {
+  assert.equal(gift.endpointForHost(host), '', `${host} must not reach a backend`);
+}
+assert.equal(gift.turnstileSiteKeyForHost('www.downtownpourcollective.com'), '0x4AAAAAAECO2A5oKsePqsOg');
+assert.equal(gift.turnstileSiteKeyForHost('localhost'), '1x00000000000000000000AA');
+console.log('PASS: gift page sends production hosts to production and previews to staging only');
+
+for (const body of [null, {}, { success: false }, { success: true, data: { buyer_terms: null } },
+  { success: true, data: { buyer_terms: { version: 'v1', url: null } } },
+  { success: true, data: { buyer_terms: { version: 'v1', url: 'http://x.example/terms' } } },
+  { success: true, data: { buyer_terms: { version: 'v 1', url: 'https://x.example/terms' } } }]) {
+  assert.equal(gift.readBuyerTerms(body), null, `must fail closed for ${JSON.stringify(body)}`);
+}
+assert.deepEqual({ ...gift.readBuyerTerms({ success: true, data: { buyer_terms: { version: '2027-01', url: 'https://www.downtownpourcollective.com/terms' } } }) },
+  { version: '2027-01', url: 'https://www.downtownpourcollective.com/terms' });
+assert.match(page, /<form id="gift-form" hidden/, 'the form starts hidden until terms load');
+assert.match(page, /id="gift-submit" class="button" type="submit" disabled/, 'submit starts disabled');
+assert.match(page, /id="buyer-terms-link"(?![^>]*href)/, 'no terms URL is hard-coded');
+console.log('PASS: gift purchase fails closed without a configured buyer terms version');
+
+const requestBody = gift.buildRequestBody({ circle: 'cellar', term: '3', buyerName: ' Pat ', buyerEmail: ' pat@example.com ',
+  personalMessage: '  ', buyerTermsVersion: 'v1', acceptedAt: '2027-01-01T00:00:00.000Z', challengeToken: 't' });
+assert.deepEqual(Object.keys(requestBody).sort(),
+  ['acceptedAt', 'buyerEmail', 'buyerName', 'buyerTermsVersion', 'challengeToken', 'circle', 'personalMessage', 'termMonths']);
+assert.equal(requestBody.termMonths, 3);
+assert.equal(requestBody.personalMessage, null);
+assert.doesNotMatch(script.replace(/\/\*[\s\S]*?\*\//g, ''), /price|amount|coupon|discount|founding|welcome/i, 'the page never chooses pricing');
+assert.equal(gift.isStripeCheckoutUrl('https://checkout.stripe.com/c/pay/cs_test_1'), true);
+assert.equal(gift.isStripeCheckoutUrl('https://evil.example/checkout.stripe.com'), false);
+assert.match(script, /action: 'gift_checkout'/);
+console.log('PASS: gift request carries no client pricing and redirects only to Stripe Checkout');
+
+const visible = (html) => html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ');
+const forbidden = /gift card|voucher|coupon|discount|stored value|cash value|worth|valued at|credit balance|drink credit|\$\s?\d|per[- ]Pour|reimburse|Schedule A/i;
+for (const [name, text] of [['gift.html', visible(page)], ['gift-confirmation.html', visible(confirmation)], ['gift.v1.js', script.replace(/\/\*[\s\S]*?\*\//g, '')]]) {
+  assert.doesNotMatch(text, forbidden, `${name} uses forbidden pricing or stored-value language`);
+}
+assert.match(page, /Whoever claims it first receives the membership/);
+assert.match(confirmation, /Whoever claims it first receives the membership/);
+console.log('PASS: gift pages keep to Decision #20 member-facing language');
+
+const vercel = JSON.parse(vercelSource);
+for (const source of ['/gift', '/gift.html', '/gift-confirmation', '/gift-confirmation.html']) {
+  const entry = vercel.headers.find((h) => h.source === source);
+  assert(entry, `${source} needs security headers`);
+  const header = (key) => entry.headers.find((h) => h.key === key)?.value;
+  assert.equal(header('Cache-Control'), 'no-store');
+  assert.equal(header('X-Robots-Tag'), 'noindex, nofollow, noarchive');
+  assert.match(header('Content-Security-Policy'), /frame-ancestors 'none'/);
+}
+for (const html of [page, confirmation]) assert.match(html, /noindex,nofollow,noarchive/);
+for (const [name, html] of [['sitemap.xml', sitemap], ['index.html', home], ['join.html', join]]) {
+  assert.doesNotMatch(html, /\/gift/, `${name} must not link the unlaunched gift page`);
+}
+console.log('PASS: gift pages are unlisted, uncached and framed by no one');
