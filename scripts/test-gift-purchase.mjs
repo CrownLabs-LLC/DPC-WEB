@@ -56,6 +56,10 @@ for (const [name, text] of [['gift.html', visible(page)], ['gift-confirmation.ht
 }
 assert.match(page, /Whoever claims it first receives the membership/);
 assert.match(confirmation, /Whoever claims it first receives the membership/);
+// Codex P2 on #85: the page is reachable without a paid session (direct visits,
+// abandoned returns), so it may not promise an email unconditionally.
+assert.match(confirmation, /If your payment went through, we'll email you/);
+assert.doesNotMatch(confirmation, /We're emailing you/);
 console.log('PASS: gift pages keep to Decision #20 member-facing language');
 
 const vercel = JSON.parse(vercelSource);
