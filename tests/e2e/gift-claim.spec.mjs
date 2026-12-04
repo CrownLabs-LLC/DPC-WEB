@@ -142,3 +142,42 @@ test('shows the reviewed refusal when the recipient already holds the Circle', a
   await expect(page.locator('#status')).toHaveText(message);
   await expect(page.locator('#claim-form')).toBeHidden();
 });
+
+test('resume offers a retry with the same session after a lost response', async ({ page }) => {
+  const calls = await setup(page, {
+    preview: { status: 200, json: { success: true, data: { state: 'claimed', circle: 'tap', term_months: 1 } } },
+    resumeResponses: ['abort', { success: true, data: { ...ready.data, circle: 'tap', term_months: 1 } }],
+  });
+  await page.goto(`/gift-claim#${token}`);
+  await verify(page);
+  await expect(page.locator('#status')).toContainText('safe to retry');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.locator('#page-title')).toHaveText('Your gift membership is ready');
+  const resumes = calls.filter((c) => c.body?.action === 'resume');
+  expect(resumes).toHaveLength(2);
+  expect(resumes.every((c) => c.auth === 'Bearer synthetic.session.jwt')).toBe(true);
+  expect(calls.filter((c) => c.url.endsWith('/verify-gift-code'))).toHaveLength(1);
+});
+
+test('returning with Back starts the flow over instead of a stale code form', async ({ page }) => {
+  const calls = await setup(page);
+  await page.route('**/app', (route) => route.fulfill({ contentType: 'text/html', body: '<p>app</p>' }));
+  await page.goto(`/gift-claim#${token}`);
+  await page.getByLabel('Your email').fill('sam@example.test');
+  await page.getByRole('button', { name: 'Email me a code', exact: true }).click();
+  await expect(page.getByLabel('Six-digit code')).toBeVisible();
+  await page.goto('/app');
+  await page.goBack();
+  await expect(page.locator('#identity-form')).toBeVisible();
+  await expect(page.locator('#code-form')).toBeHidden();
+  expect(calls.filter((c) => c.body?.action === 'preview').length).toBeGreaterThanOrEqual(2);
+});
+
+test('a changed gift fragment reloads the matching preview', async ({ page }) => {
+  const calls = await setup(page);
+  await page.goto(`/gift-claim#${token}`);
+  await expect(page.locator('#identity-form')).toBeVisible();
+  const other = 'Zz'.repeat(21) + '-';
+  await page.evaluate((next) => { location.hash = next; }, other);
+  await expect.poll(() => calls.filter((c) => c.body?.action === 'preview').map((c) => c.body.token)).toContain(other);
+});

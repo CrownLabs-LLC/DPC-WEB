@@ -132,6 +132,7 @@
 
   function show(ids) {
     SECTIONS.forEach(function (id) { $(id).hidden = ids.indexOf(id) === -1; });
+    $('retry-resume').hidden = true;
   }
 
   function showUnavailable() {
@@ -302,6 +303,13 @@
   function ambiguous(error) {
     if (error && error.stale) throw error;
     status('We couldn\'t confirm your gift yet. Keep this page open and try again. It\'s safe to retry.', true);
+    /* Resuming happens right after the code is verified, with no form of its
+       own: offer a retry that reuses the still-valid session. */
+    if (mode === 'resume' && session && $('claim-done').hidden) {
+      show(['gift-preview']);
+      $('retry-resume').hidden = false;
+      $('retry-resume').focus();
+    }
   }
 
   function lockClaimFields(locked) {
@@ -381,6 +389,13 @@
     if (!session) { mode = 'resume'; show(['gift-preview', 'identity-form']); status('Confirm your email to check on your gift.'); return; }
     run(resume);
   });
+
+  $('retry-resume').addEventListener('click', function () { run(resume); });
+
+  /* Back-forward cache restores the page after pagehide cleared the session,
+     and a changed fragment names a different gift: start over from the link. */
+  window.addEventListener('pageshow', function (event) { if (event.persisted) window.location.reload(); });
+  window.addEventListener('hashchange', function () { window.location.reload(); });
 
   window.addEventListener('pagehide', function () {
     resetIdentity();
