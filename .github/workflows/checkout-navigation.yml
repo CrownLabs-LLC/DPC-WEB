@@ -5,6 +5,8 @@ on:
     paths:
       - 'join.html'
       - 'introduction.html'
+      - 'gift-claim.html'
+      - 'assets/gift-claim.*'
       - 'assets/introduction.*'
       - 'api/introduction.js'
       - 'delete-account.html'
