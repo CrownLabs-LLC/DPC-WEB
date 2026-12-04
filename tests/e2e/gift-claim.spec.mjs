@@ -110,6 +110,13 @@ for (const [name, preview] of [
   });
 }
 
+test('a network failure on load never opens the flow', async ({ page }) => {
+  await page.route(`${host}/**`, (route) => route.abort('failed'));
+  await page.goto(`/gift-claim#${token}`);
+  await expect(page.locator('#status')).toContainText('could not be loaded');
+  await expect(page.locator('#identity-form')).toBeHidden();
+});
+
 test('refuses to record consent to Terms this site does not publish', async ({ page }) => {
   await setup(page, { preview: { status: 200, json: { success: true, data: { state: 'paid_unclaimed', circle: 'reserve', term_months: 1,
     giver_name: 'Pat', personal_message: null, legal_versions: { ...legal, tos: '9.9' } } } } });

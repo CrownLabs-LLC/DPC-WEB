@@ -390,6 +390,11 @@
   if (!backend) { showUnavailable(); return; }
   if (!token) { stop('This gift link doesn\'t work. Please check with the person who gave it to you.'); return; }
   run(function () {
-    return loadPreview().then(function (ok) { if (ok) renderPreview(); });
+    /* A network failure (including a CORS preflight refused because no gift
+       function is deployed) never opens the flow. */
+    return loadPreview().then(function (ok) { if (ok) renderPreview(); }, function (error) {
+      if (error && error.stale) return;
+      stop('This gift could not be loaded. Check your connection, then reload this page.');
+    });
   });
 })();
