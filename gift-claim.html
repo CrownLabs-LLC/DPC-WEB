@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
+<title>Your gift membership | Downtown Pour Collective</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/pour-partner-invitation.v1.css">
+<link rel="stylesheet" href="/assets/gift.v1.css">
+<link rel="stylesheet" href="/assets/gift-claim.v1.css">
+<script src="/assets/gift-claim.v1.js" defer></script>
+</head>
+<body>
+<header id="site-header"><a href="/">Downtown Pour Collective</a></header>
+<main>
+<h1 id="page-title" tabindex="-1">Your gift membership</h1>
+<div id="status" role="status" aria-live="polite">Loading your gift…</div>
+<p id="gift-unavailable" hidden>Gift memberships aren't available yet. Please check back soon.</p>
+<section id="gift-preview" hidden>
+<p id="gift-summary"></p>
+<blockquote id="gift-message" hidden></blockquote>
+<p class="note">Your membership includes up to five Pours each month at partner venues in your Circle. It starts when you accept it.</p>
+</section>
+<form id="identity-form" hidden novalidate>
+<label for="email">Your email</label>
+<input id="email" type="email" autocomplete="email" maxlength="254" required>
+<p id="email-help" class="note">We'll email you a six-digit code to confirm it's you. Use the email you want for the DPC app. This doesn't sign you up for marketing.</p>
+<button class="button" type="submit">Email me a code</button>
+</form>
+<form id="code-form" hidden novalidate>
+<p id="code-destination"></p>
+<label for="code">Six-digit code</label>
+<input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+<button class="button" type="submit">Continue</button>
+<button id="resend" class="secondary" type="button">Send a new code</button>
+<button id="change-email" class="secondary" type="button">Use a different email</button>
+</form>
+<form id="claim-form" hidden novalidate>
+<h2>Accept your gift</h2>
+<p>Confirmed email: <strong id="verified-email"></strong></p>
+<label for="first-name">First name (as it appears on your photo ID)</label>
+<input id="first-name" type="text" autocomplete="given-name" maxlength="100" required>
+<label for="last-name">Last name (as it appears on your photo ID)</label>
+<input id="last-name" type="text" autocomplete="family-name" maxlength="100" required>
+<p class="note">Venues check your photo ID when you use a Pour, so your name needs to match it.</p>
+<label class="choice"><input id="over-21" type="checkbox" required><span>I'm 21 or older.</span></label>
+<label class="choice"><input id="legal" type="checkbox" required><span>I agree to the <a href="/terms" target="_blank" rel="noopener noreferrer">Terms of Service</a>, <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>, Member Terms &amp; Redemption Policy, and automatic renewal terms.</span></label>
+<p class="note">Your gift membership ends on its own when the gift is over. It only continues if you choose to continue it.</p>
+<button id="claim-submit" class="button" type="submit">Accept my gift</button>
+</form>
+<button id="retry-resume" class="secondary" type="button" hidden>Try again</button>
+<section id="claim-done" hidden>
+<p id="done-message"></p>
+<p id="done-term" class="note" hidden></p>
+<a id="open-app" class="button" href="/app">Get the DPC app</a>
+<p id="done-sign-in" class="note">Sign in to the app with <strong id="done-email"></strong>. Choose Email me a code, then enter the six-digit code from your email.</p>
+<button id="check-again" class="secondary" type="button" hidden>Check again</button>
+</section>
+</main>
+<footer><a href="/privacy">Privacy policy</a> · <a href="/support">Need help?</a><br><a href="/privacy-choices">Do Not Sell or Share My Personal Information</a></footer>
+</body>
+</html>

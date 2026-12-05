@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import vm from 'node:vm';
+
+const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
+const [page, script, vercelSource, sitemap, home, join, legalApi] = await Promise.all([
+  read('gift-claim.html'), read('assets/gift-claim.v1.js'), read('vercel.json'),
+  read('sitemap.xml'), read('index.html'), read('join.html'), read('api/legal-versions.js'),
+]);
+
+const sandbox = { window: {}, Intl, Date, Number };
+vm.runInNewContext(script, sandbox);
+const claim = sandbox.window.DPC_GIFT_CLAIM;
+const plain = (value) => JSON.parse(JSON.stringify(value));
+
+// ─── Backend routing ────────────────────────────────────────────────────────
+assert.equal(claim.backendForHost('www.downtownpourcollective.com').url, 'https://ebiuspbgzggrdiaswpcc.supabase.co');
+assert.equal(claim.backendForHost('downtownpourcollective.com').url, 'https://ebiuspbgzggrdiaswpcc.supabase.co');
+assert.equal(claim.backendForHost('localhost').url, 'https://hohbsqkmrlhkstojfdgx.supabase.co');
+assert.equal(claim.backendForHost('dpc-web-git-x-brandis-projects-65a11cb6.vercel.app').url,
+  'https://hohbsqkmrlhkstojfdgx.supabase.co');
+for (const host of ['evil.example', 'downtownpourcollective.com.evil.example', 'other-brandis-projects-65a11cb6.vercel.app']) {
+  assert.equal(claim.backendForHost(host), null, `${host} must not reach a backend`);
+}
+for (const [host, ref] of [['www.downtownpourcollective.com', 'ebiuspbgzggrdiaswpcc'], ['localhost', 'hohbsqkmrlhkstojfdgx']]) {
+  const payload = JSON.parse(Buffer.from(claim.backendForHost(host).anonKey.split('.')[1], 'base64url').toString());
+  assert.equal(payload.role, 'anon', 'only a browser-safe anon key ships in the page');
+  assert.equal(payload.ref, ref, 'each host carries its own project key');
+}
+console.log('PASS: gift claim sends production hosts to production and previews to staging only, with anon keys');
+
+// ─── Token ──────────────────────────────────────────────────────────────────
+const token = 'A'.repeat(42) + '_';
+assert.equal(claim.readToken(`#${token}`), token);
+for (const hash of ['', '#', `#${token}x`, `#${'A'.repeat(42)}=`, `#invite=${token}`]) {
+  assert.equal(claim.readToken(hash), '', `${hash} must be refused`);
+}
+console.log('PASS: the claim token is read from the fragment only in the gift token shape');
+
+// ─── Preview ────────────────────────────────────────────────────────────────
+const legal = { tos: '3.1', privacy: '4.10', member_terms: 'mt-1', auto_renewal: 'ar-1' };
+const unclaimed = { success: true, data: { state: 'paid_unclaimed', circle: 'cellar', term_months: 3,
+  giver_name: ' Pat ', personal_message: ' Cheers! ', legal_versions: legal } };
+assert.deepEqual(plain(claim.readPreview(unclaimed)), { state: 'paid_unclaimed', circle: 'cellar', termMonths: 3,
+  giverName: 'Pat', personalMessage: 'Cheers!', legalVersions: legal });
+assert.deepEqual(plain(claim.readPreview({ success: true, data: { state: 'claimed', circle: 'tap', term_months: 1 } })),
+  { state: 'claimed', circle: 'tap', termMonths: 1 });
+for (const body of [null, {}, { success: false, error: { code: 'GIFT_CLAIM_NOT_ENABLED' } },
+  { success: true, data: { ...unclaimed.data, circle: 'gold' } },
+  { success: true, data: { ...unclaimed.data, term_months: 2 } },
+  { success: true, data: { ...unclaimed.data, state: 'voided' } },
+  { success: true, data: { ...unclaimed.data, legal_versions: { ...legal, auto_renewal: undefined } } },
+  { success: true, data: { ...unclaimed.data, legal_versions: { ...legal, tos: 'v 1' } } },
+  { success: true, data: { ...unclaimed.data, giver_name: null } }]) {
+  assert.equal(claim.readPreview(body), null, `must fail closed for ${JSON.stringify(body)}`);
+}
+assert.equal(claim.legalMatchesPublished(legal), true);
+assert.equal(claim.legalMatchesPublished({ ...legal, tos: '3.2' }), false, 'an unpublished Terms version is never accepted');
+assert.equal(claim.legalMatchesPublished({ ...legal, privacy: '4.11' }), false, 'an unpublished Privacy version is never accepted');
+assert.equal(claim.PUBLISHED_TOS_VERSION, /PUBLISHED_TOS_VERSION = '([^']+)'/.exec(legalApi)[1],
+  'gift claim pins the same Terms version as api/legal-versions.js');
+assert.equal(claim.PUBLISHED_PRIVACY_VERSION, /PUBLISHED_PRIVACY_VERSION = '([^']+)'/.exec(legalApi)[1],
+  'gift claim pins the same Privacy version as api/legal-versions.js');
+console.log('PASS: gift preview fails closed on malformed data or unpublished legal versions');
+
+// ─── Claim body and result ──────────────────────────────────────────────────
+const body = claim.buildClaimBody(token, { firstName: ' Sam ', lastName: ' Lee ', over21: true }, legal);
+assert.deepEqual(Object.keys(body).sort(), ['action', 'first_name', 'last_name', 'legal_versions', 'over_21', 'token'],
+  'the claim body has exactly the fields gift-claim accepts');
+assert.deepEqual(Object.keys(body.legal_versions).sort(), ['auto_renewal', 'member_terms', 'privacy', 'tos']);
+assert.equal(body.action, 'claim');
+assert.equal(body.first_name, 'Sam');
+assert.equal(body.over_21, true);
+assert.deepEqual(plain(body.legal_versions), legal, 'the exact previewed tuple is sent back');
+assert.deepEqual(plain(claim.readClaimResult({ success: true, data: { status: 'ready', circle: 'cellar', term_months: 3,
+  term_ends_at: '2027-04-04T18:00:00.000Z', message: 'Ready.' } })),
+  { status: 'ready', circle: 'cellar', termMonths: 3, termEndsAt: '2027-04-04T18:00:00.000Z', message: 'Ready.' });
+for (const result of [null, { success: false }, { success: true, data: { status: 'provisioned' } }]) {
+  assert.equal(claim.readClaimResult(result), null);
+}
+assert.equal(claim.pacificDate('2027-04-05T06:30:00.000Z'), 'April 4, 2027', 'term end is shown as a Pacific date');
+assert.equal(claim.giftLabel('reserve', 1), '1-month Reserve Circle membership');
+assert.match(script, /action: 'resume'/, 'the original claimant can resume after a lost session');
+assert.match(script, /'request-gift-code'/);
+assert.match(script, /'verify-gift-code'/);
+assert.doesNotMatch(script, /localStorage|sessionStorage|document\.cookie/, 'the verified session is never persisted');
+console.log('PASS: gift claim sends the contract body and supports resume');
+
+// ─── Page structure and language ────────────────────────────────────────────
+for (const id of ['gift-preview', 'identity-form', 'code-form', 'claim-form', 'claim-done']) {
+  assert.match(page, new RegExp(`id="${id}" hidden`), `${id} starts hidden until the preview loads`);
+}
+assert.match(page, /<p id="gift-unavailable" hidden>Gift memberships aren't available yet/);
+assert.match(page, /href="\/terms"/);
+assert.match(page, /href="\/privacy"/);
+assert.match(page, /photo ID/);
+assert.match(page, /21 or older/);
+assert.match(page, /href="\/app"/, 'success points to the app');
+assert.doesNotMatch(script, /innerHTML|insertAdjacentHTML/, 'buyer-supplied text is rendered as text only');
+const visible = (html) => html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ');
+const forbidden = /gift card|voucher|coupon|discount|stored value|cash value|worth|valued at|credit balance|drink credit|\$\s?\d|per[- ]Pour|reimburse|Schedule A|price/i;
+for (const [name, text] of [['gift-claim.html', visible(page)], ['gift-claim.v1.js', script.replace(/\/\*[\s\S]*?\*\//g, '')]]) {
+  assert.doesNotMatch(text, forbidden, `${name} uses forbidden pricing or stored-value language`);
+}
+console.log('PASS: gift claim page keeps to Decision #20 member-facing language');
+
+const vercel = JSON.parse(vercelSource);
+for (const source of ['/gift-claim', '/gift-claim.html']) {
+  const entry = vercel.headers.find((h) => h.source === source);
+  assert(entry, `${source} needs security headers`);
+  const header = (key) => entry.headers.find((h) => h.key === key)?.value;
+  assert.equal(header('Cache-Control'), 'no-store');
+  assert.equal(header('Referrer-Policy'), 'no-referrer');
+  assert.equal(header('X-Robots-Tag'), 'noindex, nofollow, noarchive');
+  const csp = header('Content-Security-Policy');
+  assert.match(csp, /frame-ancestors 'none'/);
+  assert.match(csp, /script-src 'self';/);
+  assert.match(csp, /connect-src https:\/\/ebiuspbgzggrdiaswpcc\.supabase\.co https:\/\/hohbsqkmrlhkstojfdgx\.supabase\.co;/);
+}
+assert.match(page, /noindex,nofollow,noarchive/);
+for (const [name, html] of [['sitemap.xml', sitemap], ['index.html', home], ['join.html', join]]) {
+  assert.doesNotMatch(html, /\/gift-claim/, `${name} must not link the private claim page`);
+}
+console.log('PASS: gift claim page is unlisted, uncached and framed by no one');
