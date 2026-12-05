@@ -982,6 +982,13 @@ window.DPC_JOIN = {
   var turnstileUnavailable = false;
   var turnstileLoadAttempts = 0;
   var turnstileFailureTracked = false;
+  // Cloudflare marks challenge failures (300xxx, 600xxx), timeouts and iframe
+  // load errors as retryable. One such hiccup should not end the check, so the
+  // page retries the same widget a few times before showing the fallback.
+  var TURNSTILE_MAX_WIDGET_ERRORS = 3;
+  var TURNSTILE_RETRY_BASE_MS = 1500;
+  var turnstileWidgetErrors = 0;
+  var turnstileRetryTimer = null;
   var submitting = false;
   var CHECKOUT_STALL_MS = 8000;
   var TURNSTILE_MAX_LOAD_ATTEMPTS = 50;
@@ -1379,15 +1386,59 @@ window.DPC_JOIN = {
     }
   }
 
+  function turnstileErrorIsRetryable(code) {
+    return /^(300|600)\d{3}$/.test(code) || code === '110600' || code === '110620' || code === '200500';
+  }
+
+  function trackTurnstileFailure(kind, providerCode) {
+    if (turnstileFailureTracked) return;
+    turnstileFailureTracked = true;
+    turnstileDiagnostics.failure('turnstile_unavailable', { failure_kind: kind || 'unknown', provider_code: providerCode });
+  }
+
+  function handleTurnstileWidgetError(code) {
+    turnstileToken = '';
+    turnstileWidgetErrors += 1;
+    // Record the first failure at once, so a later automatic recovery is
+    // reported against the same episode.
+    trackTurnstileFailure('widget_error', code);
+    if (!turnstileErrorIsRetryable(code) || turnstileWidgetErrors >= TURNSTILE_MAX_WIDGET_ERRORS) {
+      showTurnstileUnavailable('widget_error', code);
+      return true;
+    }
+    clearTimeout(turnstileRetryTimer);
+    turnstileRetryTimer = setTimeout(function () {
+      turnstileRetryTimer = null;
+      if (turnstileWidgetId == null || !window.turnstile) return;
+      try {
+        window.turnstile.reset(turnstileWidgetId);
+      } catch (error) {
+        showTurnstileUnavailable('widget_error', code);
+      }
+    }, TURNSTILE_RETRY_BASE_MS * turnstileWidgetErrors);
+    // A truthy return tells Turnstile this page handled the error.
+    return true;
+  }
+
   function showTurnstileUnavailable(kind, providerCode) {
+    clearTimeout(turnstileRetryTimer);
+    turnstileRetryTimer = null;
     if (turnstileWidgetId != null && window.turnstile && typeof window.turnstile.remove === 'function') {
       try { window.turnstile.remove(turnstileWidgetId); } catch (e) {}
     }
     turnstileWidgetId = null;
     turnstileToken = '';
     turnstileUnavailable = true;
-    turnstileSlot.innerHTML = '<div style="font-size:13px;line-height:1.5;color:rgba(245,240,232,0.78)"><p style="margin:0 0 10px">The security check could not load. Disable content blocking, then try again, or <a href="/support" style="color:#D4AE62">contact support</a>.</p><button type="button" id="turnstile-retry" style="border:1px solid rgba(196,163,90,0.7);border-radius:4px;background:transparent;color:#F5F0E8;padding:8px 12px;font:inherit;cursor:pointer">Try security check again</button></div>';
-    setError('The security check could not load. Disable content blocking and try again.');
+    // A widget error means the check loaded but this browser did not pass it;
+    // the other kinds mean the check itself never loaded.
+    var challengeFailed = kind === 'widget_error' && turnstileErrorIsRetryable(String(providerCode || ''));
+    var slotMessage = challengeFailed
+      ? 'The security check didn’t go through on this browser. Try again. If it still fails, turn off any VPN or ad or tracker blocker, or open this page in Safari or Chrome, or <a href="/support" style="color:#D4AE62">contact support</a>.'
+      : 'The security check could not load. Disable content blocking, then try again, or <a href="/support" style="color:#D4AE62">contact support</a>.';
+    turnstileSlot.innerHTML = '<div style="font-size:13px;line-height:1.5;color:rgba(245,240,232,0.78)"><p style="margin:0 0 10px">' + slotMessage + '</p><button type="button" id="turnstile-retry" style="border:1px solid rgba(196,163,90,0.7);border-radius:4px;background:transparent;color:#F5F0E8;padding:8px 12px;font:inherit;cursor:pointer">Try security check again</button></div>';
+    setError(challengeFailed
+      ? 'The security check didn’t go through on this browser. Use “Try security check again”.'
+      : 'The security check could not load. Disable content blocking and try again.');
     var retryButton = document.getElementById('turnstile-retry');
     if (retryButton) {
       retryButton.addEventListener('click', function () {
@@ -1405,10 +1456,7 @@ window.DPC_JOIN = {
         }
       });
     }
-    if (!turnstileFailureTracked) {
-      turnstileFailureTracked = true;
-      turnstileDiagnostics.failure('turnstile_unavailable', { failure_kind: kind || 'unknown', provider_code: providerCode });
-    }
+    trackTurnstileFailure(kind, providerCode);
   }
 
   function reloadTurnstileScript() {
@@ -1454,15 +1502,22 @@ window.DPC_JOIN = {
     }
     turnstileSlot.innerHTML = '';
     turnstileWidgetSize = turnstileSlot.clientWidth >= 300 ? 'normal' : 'compact';
+    clearTimeout(turnstileRetryTimer);
+    turnstileRetryTimer = null;
+    turnstileWidgetErrors = 0;
     try {
       turnstileWidgetId = window.turnstile.render(turnstileSlot, {
         sitekey: key,
         action: cfg.turnstileAction || 'circle_checkout',
         theme: 'dark',
         size: turnstileWidgetSize,
+        // The page paces its own retries (handleTurnstileWidgetError), so
+        // Turnstile's automatic retry is turned off to avoid doubling them.
+        retry: 'never',
         callback: function (token) {
           turnstileToken = token || '';
           if (turnstileToken) {
+            turnstileWidgetErrors = 0;
             turnstileDiagnostics.recovered();
             turnstileFailureTracked = false;
           }
@@ -1470,7 +1525,7 @@ window.DPC_JOIN = {
           clearChallengeError();
         },
         'expired-callback': function () { turnstileToken = ''; },
-        'error-callback': function (code) { showTurnstileUnavailable('widget_error', String(code)); }
+        'error-callback': function (code) { return handleTurnstileWidgetError(String(code)); }
       });
     } catch (error) {
       showTurnstileUnavailable('render_exception');
