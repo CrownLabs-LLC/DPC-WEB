@@ -531,6 +531,33 @@ previous site deploy *first* and confirm `/join` and `/depositor-confirmation`
 are healthy before touching the RPC. Never revoke the grant out from under a
 live caller; leaving the RPC in place as a compatibility shim costs nothing.
 
+### 2h. "Curious about DPC?" homepage form — /api/curious-lead
+
+Nick's interest form (homepage, below Circles and pricing). Each entry is saved
+in Supabase (`public.curious_leads`) and emailed to Nick through Resend, with
+Reply-To set to the visitor. Nothing else is sent; visitors get no auto-reply.
+
+The section is hidden and the API refuses entries until the flag is on, so the
+code can merge before launch. **Go-live order:**
+
+1. Post the Privacy Policy update that covers prospect contact details and wait
+   the 14 days' notice the policy requires (§15).
+2. Apply `db/20261212_curious_leads.sql` to the Supabase project (preview
+   `hohbsqkmrlhkstojfdgx` first, then production `ebiuspbgzggrdiaswpcc`).
+3. Set Vercel env vars for the environment and redeploy:
+   - `CURIOUS_LEAD_ENABLED=true` (anything else keeps the form off)
+   - `CURIOUS_LEAD_NOTIFY_TO` optional, comma-separated; defaults to
+     nick@downtownpourcollective.com. On preview, point it at a tester's inbox.
+   - `CURIOUS_LEAD_NOTIFY_FROM` optional; defaults to
+     `DPC Website <partners@downtownpourcollective.com>`.
+   - Reuses `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`.
+4. Submit one test entry and confirm the row and the email.
+
+Safety: five new entries per network per hour; a hidden field quietly drops
+simple bots; a retry after a failed email reuses the same entry and never
+emails Nick twice. Tests: `node scripts/test-curious-lead.mjs` (offline) and
+`node scripts/test-curious-lead-db.mjs` (disposable Postgres, in `npm run test:db`).
+
 ## 3. GA4 — measurement ID
 
 1. <https://analytics.google.com> → **Admin** → **Create property** →

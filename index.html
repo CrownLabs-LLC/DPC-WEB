@@ -38,8 +38,10 @@
 <link rel="stylesheet" href="/assets/homepage.v1.css?v=20261021">
 <link rel="stylesheet" href="/assets/circle-beverages.v1.css">
 <link rel="stylesheet" href="/assets/circle-recommendation.v1.css">
+<link rel="stylesheet" href="/assets/curious-lead.v1.css">
 <link rel="preload" as="image" href="/assets/homepage/kickoff-toast-wide.webp" imagesrcset="/assets/homepage/kickoff-toast.webp 1000w, /assets/homepage/kickoff-toast-wide.webp 1600w" imagesizes="100vw" fetchpriority="high">
 <script src="/assets/homepage.v1.js" defer></script>
+<script src="/assets/curious-lead.v1.js" defer></script>
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -303,6 +305,45 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
   <p class="circle__fineprint">Turn off renewal anytime. Your access continues through the end of your paid monthly or annual term.</p>
   <p class="circle__fineprint">Optional at checkout: a <a href="#welcome-kit">Member Welcome Kit</a> for a one-time $49. The Kit does not renew.</p>
   </div>
+</section>
+<section class="curious section-wrap" id="curious" aria-labelledby="curious-title" data-curious-section hidden>
+  <div class="curious__intro">
+    <p class="curious__eyebrow">CURIOUS ABOUT DPC?</p>
+    <h2 id="curious-title">Meet Nick for a drink downtown.</h2>
+    <p class="curious__body">Some things are easier to explain across a table. Leave your details and Nick Martinez, our founder, will reach out personally to set a time at one of our downtown venues. Bring your questions. There is no commitment.</p>
+  </div>
+  <form class="curious__form" id="curious-form" novalidate data-curious-form>
+    <div class="curious__row">
+      <label class="curious__field"><span>First name</span><input name="firstName" autocomplete="given-name" maxlength="80" required></label>
+      <label class="curious__field"><span>Last name</span><input name="lastName" autocomplete="family-name" maxlength="80" required></label>
+    </div>
+    <label class="curious__field"><span>Email</span><input name="email" type="email" autocomplete="email" maxlength="254" required></label>
+    <label class="curious__field"><span>Phone <em>(optional)</em></span><input name="phone" type="tel" autocomplete="tel" maxlength="40"></label>
+    <fieldset class="curious__choices">
+      <legend>What you usually order</legend>
+      <label><input type="radio" name="usuallyOrders" value="wine" required> Wine</label>
+      <label><input type="radio" name="usuallyOrders" value="beer"> Beer</label>
+      <label><input type="radio" name="usuallyOrders" value="cocktails"> Cocktails</label>
+      <label><input type="radio" name="usuallyOrders" value="depends"> Depends on the night</label>
+    </fieldset>
+    <fieldset class="curious__choices curious__choices--days" data-curious-days>
+      <legend>Best days for you</legend>
+      <label><input type="checkbox" name="bestDays" value="mon"> Mon</label>
+      <label><input type="checkbox" name="bestDays" value="tue"> Tue</label>
+      <label><input type="checkbox" name="bestDays" value="wed"> Wed</label>
+      <label><input type="checkbox" name="bestDays" value="thu"> Thu</label>
+      <label><input type="checkbox" name="bestDays" value="fri"> Fri</label>
+      <label><input type="checkbox" name="bestDays" value="sat"> Sat</label>
+      <label><input type="checkbox" name="bestDays" value="sun"> Sun</label>
+    </fieldset>
+    <label class="curious__field"><span>How you heard about us</span><input name="heardAbout" maxlength="200" required></label>
+    <label class="curious__trap" aria-hidden="true">Leave this blank<input name="website" tabindex="-1" autocomplete="off"></label>
+    <label class="curious__check"><input type="checkbox" name="ageConfirmed" required> I am 21 or older.</label>
+    <p class="curious__error" role="alert" data-curious-error hidden></p>
+    <button class="btn curious__submit" type="submit">Meet Nick</button>
+    <p class="curious__fineprint">We only use your details to contact you about DPC. <a href="/privacy">Privacy Policy</a></p>
+  </form>
+  <p class="curious__thanks" tabindex="-1" data-curious-thanks hidden></p>
 </section>
 <section class="benefits section-wrap" id="coaster-passport" aria-labelledby="benefits-title" data-screen-label="05 Coaster Passport">
   <figure class="benefits-intro"><img src="/assets/homepage/passport-art.webp" alt="Nick and Annette presenting the framed Livermore Coaster Passport artwork" width="1000" height="667" loading="lazy"><figcaption>Local artist Annette Frei and Nick with the Coaster Passport artwork.</figcaption></figure>
