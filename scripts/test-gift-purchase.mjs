@@ -38,9 +38,19 @@ assert.match(page, /id="buyer-terms-link"(?![^>]*href)/, 'no terms URL is hard-c
 console.log('PASS: gift purchase fails closed without a configured buyer terms version');
 
 const requestBody = gift.buildRequestBody({ circle: 'cellar', term: '3', buyerName: ' Pat ', buyerEmail: ' pat@example.com ',
-  personalMessage: '  ', buyerTermsVersion: 'v1', acceptedAt: '2027-01-01T00:00:00.000Z', challengeToken: 't' });
+  personalMessage: '  ', buyerTermsVersion: 'v1', acceptedAt: '2027-01-01T00:00:00.000Z', buyerOver21: true, challengeToken: 't' });
 assert.deepEqual(Object.keys(requestBody).sort(),
-  ['acceptedAt', 'buyerEmail', 'buyerName', 'buyerTermsVersion', 'challengeToken', 'circle', 'personalMessage', 'termMonths']);
+  ['acceptedAt', 'buyerEmail', 'buyerName', 'buyerOver21', 'buyerTermsVersion', 'challengeToken', 'circle', 'personalMessage', 'termMonths']);
+assert.equal(requestBody.buyerOver21, true);
+for (const unticked of [false, undefined, 'true', 1]) {
+  assert.equal(gift.buildRequestBody({ circle: 'tap', term: '1', buyerName: 'P', buyerEmail: 'p@example.com', personalMessage: '',
+    buyerTermsVersion: 'v1', acceptedAt: 'x', buyerOver21: unticked, challengeToken: 't' }).buyerOver21, false,
+    `only a ticked box sends true (${String(unticked)})`);
+}
+assert.match(page, /<input id="buyer-over-21" type="checkbox" required><span>I'm 21 or older\.<\/span>/,
+  'the buyer confirms 21+ with the same words as the claim page');
+assert.ok(page.indexOf('id="buyer-over-21"') < page.indexOf('id="gift-submit"'), 'the age box comes before Continue');
+assert.match(script, /!ageBox\.checked/, 'Continue stays disabled until the age box is ticked');
 assert.equal(requestBody.termMonths, 3);
 assert.equal(requestBody.personalMessage, null);
 assert.doesNotMatch(script.replace(/\/\*[\s\S]*?\*\//g, ''), /price|amount|coupon|discount|founding|welcome/i, 'the page never chooses pricing');
