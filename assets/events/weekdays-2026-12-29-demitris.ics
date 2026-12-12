@@ -1,0 +1,16 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Downtown Pour Collective//DPC Events//EN
+CALSCALE:GREGORIAN
+BEGIN:VEVENT
+UID:weekdays-20261229-demitris@downtownpourcollective.com
+DTSTAMP:20261212T180000Z
+DTSTART:20261230T010000Z
+DTEND:20261230T030000Z
+SUMMARY:Weekdays with the Collective | Downtown Pour Collective
+LOCATION:Demitri's Taverna\, Livermore
+DESCRIPTION:DPC members are welcome to bring a friend. Tuesday\, December 29\, 5 to 7 PM Pacific.
+URL:https://www.downtownpourcollective.com/events
+STATUS:CONFIRMED
+END:VEVENT
+END:VCALENDAR
