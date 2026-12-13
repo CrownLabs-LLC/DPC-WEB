@@ -4,7 +4,7 @@ import vm from 'node:vm';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const [page, script, vercelSource, sitemap, home, join, legalApi] = await Promise.all([
-  read('gift-claim.html'), read('assets/gift-claim.v3.js'), read('vercel.json'),
+  read('gift-claim.html'), read('assets/gift-claim.v4.js'), read('vercel.json'),
   read('sitemap.xml'), read('index.html'), read('join.html'), read('api/legal-versions.js'),
 ]);
 
@@ -103,9 +103,9 @@ assert.equal(storeLinks.length, 2, 'one App Store and one Google Play link');
 for (const store of storeLinks) {
   assert.match(store, /rel="noopener noreferrer"/, 'store links never carry a referrer from the private claim page');
 }
-assert.match(page, /<script src="\/assets\/gift-claim\.v3\.js" defer><\/script>/,
+assert.match(page, /<script src="\/assets\/gift-claim\.v4\.js" defer><\/script>/,
   'the page loads the claim script under a new name, so a cached copy of the old script cannot be used');
-assert.doesNotMatch(page, /gift-claim\.v[12]\.js/);
+assert.doesNotMatch(page, /gift-claim\.v[123]\.js/);
 assert.match(page, /<p id="gift-about" class="note" hidden>Downtown Pour Collective is a local membership community/);
 assert.match(script, /\$\('gift-about'\)\.hidden = !\(mode === 'claim'/, 'the about note shows only with an unclaimed gift');
 assert.match(script, /\$\('done-welcome'\)\.hidden = result\.status === 'support'/, 'no welcome or app links when support must step in');
@@ -119,13 +119,13 @@ for (const circle of ['tap', 'cellar', 'reserve']) {
   assert.match(page, new RegExp(`<div class="done-circle__item" data-circle="${circle}" hidden>`), `the welcome can name the ${circle} Circle`);
 }
 assert.match(script, /item\.hidden = item\.getAttribute\('data-circle'\) !== result\.circle/, 'only the recipient’s own Circle is shown');
-assert.match(page, /<link rel="stylesheet" href="\/assets\/glass-fonts\.v1\.css">\n<link rel="stylesheet" href="\/assets\/gift-brand\.v1\.css">/,
+assert.match(page, /<link rel="stylesheet" href="\/assets\/glass-fonts\.v1\.css">\n<link rel="stylesheet" href="\/assets\/gift-brand\.v2\.css">/,
   'the claim page uses the homepage brand fonts and styles');
 assert.match(page, /<svg class="brand__logo"/, 'the claim page carries the DPC lockup');
 assert.doesNotMatch(page, /style="/, 'no inline styles, which the page CSP refuses');
 assert.doesNotMatch(script, /innerHTML|insertAdjacentHTML/, 'buyer-supplied text is rendered as text only');
 const forbidden = /gift card|voucher|coupon|discount|stored value|cash value|worth|valued at|credit balance|drink credit|\$\s?\d|per[- ]Pour|reimburse|Schedule A|price/i;
-for (const [name, text] of [['gift-claim.html', visible(page)], ['gift-claim.v3.js', script.replace(/\/\*[\s\S]*?\*\//g, '')]]) {
+for (const [name, text] of [['gift-claim.html', visible(page)], ['gift-claim.v4.js', script.replace(/\/\*[\s\S]*?\*\//g, '')]]) {
   assert.doesNotMatch(text, forbidden, `${name} uses forbidden pricing or stored-value language`);
 }
 console.log('PASS: gift claim page keeps to Decision #20 member-facing language');
@@ -148,3 +148,16 @@ for (const [name, html] of [['sitemap.xml', sitemap], ['index.html', home], ['jo
   assert.doesNotMatch(html, /\/gift-claim/, `${name} must not link the private claim page`);
 }
 console.log('PASS: gift claim page is unlisted, uncached and framed by no one');
+
+const welcomeText = visible(page.slice(page.indexOf('<div id="done-welcome"'), page.indexOf('<button id="check-again"')));
+for (const fact of [/The Coaster Passport/, /Livermore artist Annette Frei/,
+  /Sunday through Thursday, redeem any time the venue is open\. On Friday and Saturday, redeem before 4:00 PM\./,
+  /What’s next\./, /Nick, our founder, will send you a welcome email with an invite to our next weekly gathering/]) {
+  assert.match(welcomeText, fact, `the welcome covers ${fact}`);
+}
+assert.match(page, /<div id="done-gift" hidden><p id="done-giver"><\/p><blockquote id="done-gift-message" hidden><\/blockquote><\/div>\n<p id="done-message"><\/p>/,
+  'the giver sits at the top of the welcome');
+assert.match(script, /\$\('done-giver'\)\.textContent = giver \? 'A gift from ' \+ giver : ''/);
+assert.match(script, /\$\('done-message'\)\.hidden = !!giver;/, 'the giver replaces the line that repeats the heading');
+assert.doesNotMatch(script, /innerHTML/, 'giver name and message are set as text, never as HTML');
+console.log('PASS: the welcome names the giver, the redemption windows, the Coaster Passport and the next step');

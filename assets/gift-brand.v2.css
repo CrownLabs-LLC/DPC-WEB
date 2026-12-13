@@ -142,6 +142,15 @@ button.button { width: auto; margin: 0; }
 .circle-beverages { display: flex; gap: 6px; color: var(--gold); }
 .circle-beverages svg { width: 30px; height: 30px; }
 
+/* Coaster Passport */
+.gift-passport { background: var(--navy); color: var(--cream); }
+.gift-passport__inner { display: grid; grid-template-columns: 1.1fr 1fr; gap: 80px; align-items: center; }
+.gift-passport__photo img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 4px; }
+.gift-passport__photo figcaption { margin-top: 12px; color: var(--cream-muted); font-size: 14px; line-height: 1.5; }
+.gift-eyebrow { margin-bottom: 14px; color: var(--gold); font: 600 15px/1.3 var(--support); letter-spacing: .12em; text-transform: uppercase; }
+.gift-passport h2 { font-size: clamp(34px, 3.6vw, 50px); }
+.gift-passport h2 + p { margin-top: 22px; max-width: 52ch; color: var(--cream-muted); font-size: 19px; line-height: 1.6; }
+
 /* How the gift works */
 .gift-how { background: var(--cream-deep); }
 .gift-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px; margin: 0; padding: 0; list-style: none; }
@@ -230,11 +239,11 @@ input[type=checkbox], input[type=radio] { accent-color: var(--gold); }
 /* Preview: the gift itself */
 #gift-preview { margin: 0 0 32px; padding: 32px; border: 1px solid var(--line-dark); border-top: 2px solid var(--gold); border-radius: 0; background: var(--navy-raised); }
 #gift-summary { font: 700 clamp(24px, 3vw, 30px)/1.3 var(--display); margin: 0 0 20px; }
-#gift-message {
+#gift-message, #done-gift-message {
   position: relative; margin: 0 0 20px; padding: 0 0 0 44px; border: 0;
   font: italic 400 20px/1.5 var(--display); white-space: pre-wrap; overflow-wrap: anywhere;
 }
-#gift-message::before {
+#gift-message::before, #done-gift-message::before {
   content: '\201C'; position: absolute; left: 0; top: -14px; color: var(--gold); font: 700 64px/1 var(--display);
 }
 #gift-preview .note { margin: 0; }
@@ -242,6 +251,12 @@ input[type=checkbox], input[type=radio] { accent-color: var(--gold); }
 
 /* Done: the welcome */
 #done-message { font-size: 21px; }
+#done-gift { margin: 0 0 28px; padding: 28px 32px; border-top: 2px solid var(--gold); background: var(--navy-raised); }
+#done-giver { margin: 0 0 18px; font: 700 clamp(24px, 3vw, 30px)/1.3 var(--display); color: var(--cream); }
+#done-giver:last-child, #done-gift-message { margin-bottom: 0; }
+.pour-window { margin: 20px 0 8px; padding-left: 16px; border-left: 2px solid var(--gold); color: var(--cream); font-size: 17px; line-height: 1.55; }
+.done-next { margin-top: 56px; padding-top: 32px; border-top: 1px solid #c4a35a33; }
+.done-next p { color: var(--cream-muted); font-size: 18px; line-height: 1.6; }
 #done-term { margin-top: -8px; }
 .done-circle { margin: 32px 0 0; }
 .done-circle__item {
@@ -294,7 +309,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--gold); }
 /* Entrance: the hero copy settles in once; everything is visible without it. */
 @media (prefers-reduced-motion: no-preference) {
   .gift-hero__inner, #claim-done { animation: gift-rise 900ms var(--ease-out) both; }
-  @keyframes gift-rise { from { opacity: .55; transform: translateY(12px); filter: blur(3px); } }
+  @keyframes gift-rise { from { opacity: .55; transform: translateY(12px); } }
 }
 
 @media (max-width: 1100px) {
@@ -316,6 +331,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--gold); }
   .gift-hero__micro { margin-top: 20px; }
   .gift-hero__caption { position: static; order: 2; padding: 12px 24px 20px; font-size: 12px; }
   .gift-about { grid-template-columns: 1fr; }
+  .gift-passport__inner { grid-template-columns: 1fr; gap: 40px; }
   .gift-about__media { max-width: 560px; }
   .option-grid { grid-template-columns: 1fr; gap: 14px; }
   .option-grid--term { grid-template-columns: 1fr 1fr; }
@@ -345,3 +361,4 @@ input[type=text]:disabled { opacity: .6; }
 #gift-summary, #code-destination, #verified-email, #done-email { overflow-wrap: anywhere; }
 .gift-flow a:not(.store-link):not(.btn) { color: var(--gold); }
 .gift-about__photo figcaption { max-width: 58%; }
+

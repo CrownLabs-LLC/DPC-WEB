@@ -248,6 +248,14 @@
   function showDone(result) {
     var heading = result.status === 'ready' ? 'Your gift membership is ready' : 'Your gift is accepted';
     $('page-title').textContent = heading;
+    /* Who it's from, in place of a line that repeats the heading. Only when
+       this visit loaded the gift preview; a resumed claim keeps the message. */
+    var giver = result.status === 'ready' && preview && preview.giverName ? preview.giverName : '';
+    $('done-gift').hidden = !giver;
+    $('done-giver').textContent = giver ? 'A gift from ' + giver : '';
+    $('done-gift-message').textContent = giver ? preview.personalMessage : '';
+    $('done-gift-message').hidden = !(giver && preview.personalMessage);
+    $('done-message').hidden = !!giver;
     $('done-message').textContent = result.message || (result.status === 'ready'
       ? 'Sign in to the DPC app with this email to see your Pours.'
       : 'We\'re finishing setup. Check back in a few minutes.');
