@@ -78,13 +78,14 @@ assert.match(page, priceBlock, 'the buyer sees prices before the form');
   console.log('PASS: the buyer sees gift prices that match /join; nothing else shows an amount');
 }
 const intro = visible(page.slice(page.indexOf('<section class="gift-hero"'), page.indexOf('<div id="status"')));
-for (const fact of [/local membership community/, /downtown Livermore/, /21 and older/, /Up to five drinks a month/,
-  /five partner restaurants and bars in downtown Livermore/, /each one is called a Pour/, /locally-owned restaurants, bars and makers/,
+for (const fact of [/local membership community/, /downtown Livermore/, /21 and older/, /Up to five Pours a month/,
+  /A Pour is a drink at one of our partner restaurants and bars in downtown Livermore/, /one at each venue assigned to them that month/, /locally-owned restaurants, bars and makers/,
   /The Coaster Passport/, /Livermore artist Annette Frei/, /Tap for beer\. Cellar for wine or beer\. Reserve for cocktails, spirits, wine or beer/,
   /DPC app/, /photo ID/, /1 or 3 months/, /starts when they accept/, /ends on its own/, /no charge to them/, /works only once/]) {
   assert.match(intro, fact, `the gift page explains DPC and the gift: ${fact}`);
 }
 assert.doesNotMatch(intro, /renew/i, 'the buyer explainer never describes renewal');
+assert.doesNotMatch(page, /five (partner|venues|restaurants)/i, 'never promise five venues: fewer are assigned when supply is short (Decision #37)');
 assert.doesNotMatch(page, /independent restaurants/i, 'say locally-owned: "independent" reads as the local paper');
 assert.match(page, /<img src="\/assets\/homepage\/passport-art\.webp" alt="[^"]+"/, 'the Coaster Passport section shows the artwork');
 assert.ok(page.indexOf('class="gift-about') < page.indexOf('id="gift-form"'), 'the explainer comes before the form');

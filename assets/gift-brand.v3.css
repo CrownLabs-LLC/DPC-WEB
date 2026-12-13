@@ -370,4 +370,3 @@ input[type=text]:disabled { opacity: .6; }
 #gift-summary, #code-destination, #verified-email, #done-email { overflow-wrap: anywhere; }
 .gift-flow a:not(.store-link):not(.btn) { color: var(--gold); }
 .gift-about__photo figcaption { max-width: 58%; }
-
