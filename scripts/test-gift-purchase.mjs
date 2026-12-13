@@ -55,14 +55,26 @@ for (const [name, text] of [['gift.html', visible(page)], ['gift-confirmation.ht
   assert.doesNotMatch(text, forbidden, `${name} uses forbidden pricing or stored-value language`);
 }
 assert.match(page, /Whoever claims it first receives the membership/);
-const intro = visible(page.slice(page.indexOf('<p class="gift-lede">'), page.indexOf('<div id="status"')));
+const intro = visible(page.slice(page.indexOf('<section class="gift-hero"'), page.indexOf('<div id="status"')));
 for (const fact of [/local membership community/, /downtown Livermore/, /21 and older/, /Up to five Pours each month/,
-  /assigned to the member that month/, /Tap for beer, Cellar for wine or beer, and Reserve for cocktails, spirits, wine or beer/,
-  /in the DPC app/, /photo ID/, /1 or 3 months/, /starts when they accept it/, /ends on its own/, /no charge to them/, /works only once/]) {
+  /assigned to them that month/, /Tap for beer\. Cellar for wine or beer\. Reserve for cocktails, spirits, wine or beer/,
+  /DPC app/, /photo ID/, /1 or 3 months/, /starts when they accept/, /ends on its own/, /no charge to them/, /works only once/]) {
   assert.match(intro, fact, `the gift page explains DPC and the gift: ${fact}`);
 }
 assert.doesNotMatch(intro, /renew/i, 'the buyer explainer never describes renewal');
-assert.ok(page.indexOf('class="gift-lede"') < page.indexOf('id="gift-form"'), 'the explainer comes before the form');
+assert.ok(page.indexOf('class="gift-about') < page.indexOf('id="gift-form"'), 'the explainer comes before the form');
+for (const [value, req] of [['tap', ' required'], ['cellar', ''], ['reserve', '']]) {
+  assert.match(page, new RegExp(`<input type="radio" name="circle" value="${value}"${req}>`), `the ${value} Circle stays a plain radio input`);
+}
+for (const [value, req] of [['1', ' required'], ['3', '']]) {
+  assert.match(page, new RegExp(`<input type="radio" name="term" value="${value}"${req}>`), `the ${value}-month length stays a plain radio input`);
+}
+for (const [name, html] of [['gift.html', page], ['gift-confirmation.html', confirmation]]) {
+  assert.match(html, /<link rel="stylesheet" href="\/assets\/glass-fonts\.v1\.css">\n<link rel="stylesheet" href="\/assets\/gift-brand\.v1\.css">/,
+    `${name} uses the homepage brand fonts and styles`);
+  assert.match(html, /<svg class="brand__logo"/, `${name} carries the DPC lockup`);
+  assert.doesNotMatch(html, /style="|pour-partner-invitation/, `${name} has no inline styles and no old shell styles`);
+}
 console.log('PASS: gift page explains what DPC is and how the gift works');
 assert.match(confirmation, /Whoever claims it first receives the membership/);
 // Codex P2 on #85: the page is reachable without a paid session (direct visits,

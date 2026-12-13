@@ -69,6 +69,9 @@ test('recipient previews, verifies, claims through a lost response, and is point
   await expect(page.getByRole('link', { name: /App Store/ })).toHaveAttribute('href', 'https://apps.apple.com/us/app/downtown-pour-collective/id6785630399');
   await expect(page.getByRole('link', { name: /Google Play/ })).toHaveAttribute('href', 'https://play.google.com/store/apps/details?id=com.brandilu.dpc');
   await expect(page.locator('#done-welcome')).toContainText('Up to five Pours each month');
+  await expect(page.locator('#done-circle [data-circle="cellar"]')).toBeVisible();
+  await expect(page.locator('#done-circle [data-circle="tap"]')).toBeHidden();
+  expect(await page.evaluate(() => document.fonts.check('700 30px "Playfair Display"'))).toBe(true);
   await expect(page.locator('#gift-about')).toBeHidden();
   await expect(page.locator('#done-email')).toHaveText('sam@example.test');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

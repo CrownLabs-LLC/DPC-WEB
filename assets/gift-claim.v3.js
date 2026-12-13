@@ -256,6 +256,12 @@
     $('done-email').textContent = email;
     /* What's included, the app and how Pours work: not while support has to step in. */
     $('done-welcome').hidden = result.status === 'support';
+    /* Name the recipient's own Circle; an unknown value shows none. */
+    var circleKnown = CIRCLE_NAMES.hasOwnProperty(result.circle);
+    document.querySelectorAll('#done-circle [data-circle]').forEach(function (item) {
+      item.hidden = item.getAttribute('data-circle') !== result.circle;
+    });
+    $('done-circle').hidden = !circleKnown;
     $('check-again').hidden = result.status !== 'finishing';
     show(['claim-done']);
     status('');
