@@ -49,12 +49,34 @@ assert.equal(gift.isStripeCheckoutUrl('https://evil.example/checkout.stripe.com'
 assert.match(script, /action: 'gift_checkout'/);
 console.log('PASS: gift request carries no client pricing and redirects only to Stripe Checkout');
 
-const visible = (html) => html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ');
+/* The buyer sees the gift price (Brandi, Dec 13): only in the price table and
+   on the Circle cards, which the language check below skips. Everything else
+   stays under the firewall, and the recipient's pages are checked in full. */
+const priceBlock = /<table class="gift-prices">[\s\S]*?<\/table>/;
+const withoutBuyerPrices = (html) => html.replace(priceBlock, '').replace(/<span class="option-card__price">\$\d+ a month<\/span>/g, '');
+const visible = (html) => withoutBuyerPrices(html).replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ');
 const forbidden = /gift card|voucher|coupon|discount|stored value|cash value|worth|valued at|credit balance|drink credit|\$\s?\d|per[- ]Pour|reimburse|Schedule A/i;
 for (const [name, text] of [['gift.html', visible(page)], ['gift-confirmation.html', visible(confirmation)], ['gift.v1.js', script.replace(/\/\*[\s\S]*?\*\//g, '')]]) {
   assert.doesNotMatch(text, forbidden, `${name} uses forbidden pricing or stored-value language`);
 }
 assert.match(page, /Whoever claims it first receives the membership/);
+assert.match(page, priceBlock, 'the buyer sees prices before the form');
+{
+  /* Gift price = standard monthly price × months, no tax or fees (gift-checkout).
+     Keep it equal to /join's standard table so the page never quotes a stale price. */
+  const standard = join.match(/standard: \{\s*tap: \{ monthly: (\d+)[^}]*\},\s*cellar: \{ monthly: (\d+)[^}]*\},\s*reserve: \{ monthly: (\d+)/);
+  assert.ok(standard, 'join.html still carries the standard price table');
+  const monthly = { tap: Number(standard[1]), cellar: Number(standard[2]), reserve: Number(standard[3]) };
+  for (const [circle, amount] of Object.entries(monthly)) {
+    for (const months of [1, 3]) {
+      assert.match(page, new RegExp(`<td data-gift-price="${circle}-${months}">\\$${amount * months}</td>`), `${circle} ${months}-month gift price`);
+    }
+    assert.match(page, new RegExp(`value="${circle}"[\\s\\S]*?<span class="option-card__price">\\$${amount} a month</span>`), `${circle} card price`);
+  }
+  assert.match(page, /they never see what you paid/, 'the buyer is told the recipient never sees the price');
+  assert.doesNotMatch(confirmation, /\$\s?\d/, 'the confirmation page shows no amount');
+  console.log('PASS: the buyer sees gift prices that match /join; nothing else shows an amount');
+}
 const intro = visible(page.slice(page.indexOf('<section class="gift-hero"'), page.indexOf('<div id="status"')));
 for (const fact of [/local membership community/, /downtown Livermore/, /21 and older/, /Up to five drinks a month/,
   /five partner restaurants and bars in downtown Livermore/, /each one is called a Pour/, /locally-owned restaurants, bars and makers/,
@@ -73,7 +95,7 @@ for (const [value, req] of [['1', ' required'], ['3', '']]) {
   assert.match(page, new RegExp(`<input type="radio" name="term" value="${value}"${req}>`), `the ${value}-month length stays a plain radio input`);
 }
 for (const [name, html] of [['gift.html', page], ['gift-confirmation.html', confirmation]]) {
-  assert.match(html, /<link rel="stylesheet" href="\/assets\/glass-fonts\.v1\.css">\n<link rel="stylesheet" href="\/assets\/gift-brand\.v2\.css">/,
+  assert.match(html, /<link rel="stylesheet" href="\/assets\/glass-fonts\.v1\.css">\n<link rel="stylesheet" href="\/assets\/gift-brand\.v3\.css">/,
     `${name} uses the homepage brand fonts and styles`);
   assert.match(html, /<svg class="brand__logo"/, `${name} carries the DPC lockup`);
   assert.doesNotMatch(html, /style="|pour-partner-invitation/, `${name} has no inline styles and no old shell styles`);

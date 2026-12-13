@@ -6,7 +6,7 @@
 <title>Give a membership | Downtown Pour Collective</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/assets/glass-fonts.v1.css">
-<link rel="stylesheet" href="/assets/gift-brand.v2.css">
+<link rel="stylesheet" href="/assets/gift-brand.v3.css">
 <script id="turnstile-api-script" src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 <script src="/assets/gift.v1.js" defer></script>
 </head>
@@ -68,15 +68,25 @@
 <section class="gift-give" id="give" aria-labelledby="give-title">
 <div class="section-wrap">
 <div class="section-heading"><h2 id="give-title">Give a membership.</h2><p>Every Circle includes up to five Pours a month. The Circle decides what they can order.</p></div>
+<table class="gift-prices">
+<caption>Gift prices, paid once</caption>
+<thead><tr><th scope="col">Circle</th><th scope="col">1 month</th><th scope="col">3 months</th></tr></thead>
+<tbody>
+<tr><th scope="row">Tap</th><td data-gift-price="tap-1">$59</td><td data-gift-price="tap-3">$177</td></tr>
+<tr><th scope="row">Cellar</th><td data-gift-price="cellar-1">$69</td><td data-gift-price="cellar-3">$207</td></tr>
+<tr><th scope="row">Reserve</th><td data-gift-price="reserve-1">$79</td><td data-gift-price="reserve-3">$237</td></tr>
+</tbody>
+</table>
+<p class="gift-prices__note">You pay once. Their membership ends on its own with no charge to them, and they never see what you paid.</p>
 <div id="status" role="status" aria-live="polite">Loading…</div>
 <p id="gift-unavailable" hidden>Gift memberships aren't available yet. Please check back soon.</p>
 <form id="gift-form" hidden novalidate>
 <fieldset>
 <legend>Circle</legend>
 <div class="option-grid">
-<label class="option-card"><input type="radio" name="circle" value="tap" required><span class="option-card__body"><span class="circle-beverages" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><use href="#beer"></use></svg></span><span class="option-card__name">Tap Circle</span><span class="option-card__desc">Eligible standard beer: draft, bottle, or can</span></span></label>
-<label class="option-card"><input type="radio" name="circle" value="cellar"><span class="option-card__body"><span class="circle-beverages" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><use href="#beer"></use></svg><svg viewBox="0 0 24 24" focusable="false"><use href="#wine"></use></svg></span><span class="option-card__name">Cellar Circle</span><span class="option-card__desc">An eligible standard glass of wine or beer</span></span></label>
-<label class="option-card"><input type="radio" name="circle" value="reserve"><span class="option-card__body"><span class="circle-beverages" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><use href="#beer"></use></svg><svg viewBox="0 0 24 24" focusable="false"><use href="#wine"></use></svg><svg viewBox="0 0 24 24" focusable="false"><use href="#cocktail"></use></svg></span><span class="option-card__name">Reserve Circle</span><span class="option-card__desc">An eligible standard cocktail, spirit pour, glass of wine, or beer</span></span></label>
+<label class="option-card"><input type="radio" name="circle" value="tap" required><span class="option-card__body"><span class="circle-beverages" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><use href="#beer"></use></svg></span><span class="option-card__name">Tap Circle</span><span class="option-card__desc">Eligible standard beer: draft, bottle, or can</span><span class="option-card__price">$59 a month</span></span></label>
+<label class="option-card"><input type="radio" name="circle" value="cellar"><span class="option-card__body"><span class="circle-beverages" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><use href="#beer"></use></svg><svg viewBox="0 0 24 24" focusable="false"><use href="#wine"></use></svg></span><span class="option-card__name">Cellar Circle</span><span class="option-card__desc">An eligible standard glass of wine or beer</span><span class="option-card__price">$69 a month</span></span></label>
+<label class="option-card"><input type="radio" name="circle" value="reserve"><span class="option-card__body"><span class="circle-beverages" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><use href="#beer"></use></svg><svg viewBox="0 0 24 24" focusable="false"><use href="#wine"></use></svg><svg viewBox="0 0 24 24" focusable="false"><use href="#cocktail"></use></svg></span><span class="option-card__name">Reserve Circle</span><span class="option-card__desc">An eligible standard cocktail, spirit pour, glass of wine, or beer</span><span class="option-card__price">$79 a month</span></span></label>
 </div>
 </fieldset>
 <fieldset>

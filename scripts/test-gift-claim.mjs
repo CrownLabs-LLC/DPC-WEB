@@ -119,7 +119,7 @@ for (const circle of ['tap', 'cellar', 'reserve']) {
   assert.match(page, new RegExp(`<div class="done-circle__item" data-circle="${circle}" hidden>`), `the welcome can name the ${circle} Circle`);
 }
 assert.match(script, /item\.hidden = item\.getAttribute\('data-circle'\) !== result\.circle/, 'only the recipient’s own Circle is shown');
-assert.match(page, /<link rel="stylesheet" href="\/assets\/glass-fonts\.v1\.css">\n<link rel="stylesheet" href="\/assets\/gift-brand\.v2\.css">/,
+assert.match(page, /<link rel="stylesheet" href="\/assets\/glass-fonts\.v1\.css">\n<link rel="stylesheet" href="\/assets\/gift-brand\.v3\.css">/,
   'the claim page uses the homepage brand fonts and styles');
 assert.match(page, /<svg class="brand__logo"/, 'the claim page carries the DPC lockup');
 assert.doesNotMatch(page, /style="/, 'no inline styles, which the page CSP refuses');
