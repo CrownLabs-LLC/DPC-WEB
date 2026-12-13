@@ -132,6 +132,8 @@
 
   function show(ids) {
     SECTIONS.forEach(function (id) { $(id).hidden = ids.indexOf(id) === -1; });
+    /* The short "what DPC is" note sits with the preview of an unclaimed gift only. */
+    $('gift-about').hidden = !(mode === 'claim' && ids.indexOf('gift-preview') !== -1);
     $('retry-resume').hidden = true;
   }
 
@@ -252,7 +254,8 @@
     $('done-term').hidden = !(result.termEndsAt && result.status === 'ready');
     if (result.termEndsAt) $('done-term').textContent = 'Your ' + giftLabel(result.circle, result.termMonths) + ' runs through ' + pacificDate(result.termEndsAt) + '.';
     $('done-email').textContent = email;
-    $('done-sign-in').hidden = result.status === 'support';
+    /* What's included, the app and how Pours work: not while support has to step in. */
+    $('done-welcome').hidden = result.status === 'support';
     $('check-again').hidden = result.status !== 'finishing';
     show(['claim-done']);
     status('');

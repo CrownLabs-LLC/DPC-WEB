@@ -4,7 +4,7 @@ import vm from 'node:vm';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const [page, script, vercelSource, sitemap, home, join, legalApi] = await Promise.all([
-  read('gift-claim.html'), read('assets/gift-claim.v1.js'), read('vercel.json'),
+  read('gift-claim.html'), read('assets/gift-claim.v2.js'), read('vercel.json'),
   read('sitemap.xml'), read('index.html'), read('join.html'), read('api/legal-versions.js'),
 ]);
 
@@ -87,6 +87,7 @@ assert.doesNotMatch(script, /localStorage|sessionStorage|document\.cookie/, 'the
 console.log('PASS: gift claim sends the contract body and supports resume');
 
 // ─── Page structure and language ────────────────────────────────────────────
+const visible = (html) => html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ');
 for (const id of ['gift-preview', 'identity-form', 'code-form', 'claim-form', 'claim-done']) {
   assert.match(page, new RegExp(`id="${id}" hidden`), `${id} starts hidden until the preview loads`);
 }
@@ -95,11 +96,26 @@ assert.match(page, /href="\/terms"/);
 assert.match(page, /href="\/privacy"/);
 assert.match(page, /photo ID/);
 assert.match(page, /21 or older/);
-assert.match(page, /href="\/app"/, 'success points to the app');
+assert.match(page, /href="https:\/\/apps\.apple\.com\/us\/app\/downtown-pour-collective\/id6785630399"/, 'success links the App Store');
+assert.match(page, /href="https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.brandilu\.dpc"/, 'success links Google Play');
+for (const store of page.match(/<a class="button store-link"[^>]*>/g)) {
+  assert.match(store, /rel="noopener noreferrer"/, 'store links never carry a referrer from the private claim page');
+}
+assert.match(page, /<script src="\/assets\/gift-claim\.v2\.js" defer><\/script>/,
+  'the page loads the claim script under a new name, so a cached copy of the old script cannot be used');
+assert.doesNotMatch(page, /gift-claim\.v1\.js/);
+assert.match(page, /<p id="gift-about" class="note" hidden>Downtown Pour Collective is a local membership community/);
+assert.match(script, /\$\('gift-about'\)\.hidden = !\(mode === 'claim'/, 'the about note shows only with an unclaimed gift');
+assert.match(script, /\$\('done-welcome'\)\.hidden = result\.status === 'support'/, 'no welcome or app links when support must step in');
+const welcome = visible(page.slice(page.indexOf('<div id="done-welcome">'), page.indexOf('<button id="check-again"')));
+assert.match(welcome, /Up to five Pours each month/);
+assert.match(welcome, /downtown Livermore/);
+assert.match(welcome, /ends on its own/);
+assert.match(welcome, /live screen and your photo ID/);
+assert.match(welcome, /Choose Email me a code/, 'the sign-in instructions stay with the app links');
 assert.doesNotMatch(script, /innerHTML|insertAdjacentHTML/, 'buyer-supplied text is rendered as text only');
-const visible = (html) => html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ');
 const forbidden = /gift card|voucher|coupon|discount|stored value|cash value|worth|valued at|credit balance|drink credit|\$\s?\d|per[- ]Pour|reimburse|Schedule A|price/i;
-for (const [name, text] of [['gift-claim.html', visible(page)], ['gift-claim.v1.js', script.replace(/\/\*[\s\S]*?\*\//g, '')]]) {
+for (const [name, text] of [['gift-claim.html', visible(page)], ['gift-claim.v2.js', script.replace(/\/\*[\s\S]*?\*\//g, '')]]) {
   assert.doesNotMatch(text, forbidden, `${name} uses forbidden pricing or stored-value language`);
 }
 console.log('PASS: gift claim page keeps to Decision #20 member-facing language');

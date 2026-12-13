@@ -55,6 +55,15 @@ for (const [name, text] of [['gift.html', visible(page)], ['gift-confirmation.ht
   assert.doesNotMatch(text, forbidden, `${name} uses forbidden pricing or stored-value language`);
 }
 assert.match(page, /Whoever claims it first receives the membership/);
+const intro = visible(page.slice(page.indexOf('<p class="gift-lede">'), page.indexOf('<div id="status"')));
+for (const fact of [/local membership community/, /downtown Livermore/, /21 and older/, /Up to five Pours each month/,
+  /assigned to the member that month/, /Tap for beer, Cellar for wine or beer, and Reserve for cocktails, spirits, wine or beer/,
+  /in the DPC app/, /photo ID/, /1 or 3 months/, /starts when they accept it/, /ends on its own/, /no charge to them/, /works only once/]) {
+  assert.match(intro, fact, `the gift page explains DPC and the gift: ${fact}`);
+}
+assert.doesNotMatch(intro, /renew/i, 'the buyer explainer never describes renewal');
+assert.ok(page.indexOf('class="gift-lede"') < page.indexOf('id="gift-form"'), 'the explainer comes before the form');
+console.log('PASS: gift page explains what DPC is and how the gift works');
 assert.match(confirmation, /Whoever claims it first receives the membership/);
 // Codex P2 on #85: the page is reachable without a paid session (direct visits,
 // abandoned returns), so it may not promise an email unconditionally.

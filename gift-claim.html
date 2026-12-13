@@ -8,7 +8,8 @@
 <link rel="stylesheet" href="/assets/pour-partner-invitation.v1.css">
 <link rel="stylesheet" href="/assets/gift.v1.css">
 <link rel="stylesheet" href="/assets/gift-claim.v1.css">
-<script src="/assets/gift-claim.v1.js" defer></script>
+<link rel="stylesheet" href="/assets/gift-content.v1.css">
+<script src="/assets/gift-claim.v2.js" defer></script>
 </head>
 <body>
 <header id="site-header"><a href="/">Downtown Pour Collective</a></header>
@@ -21,6 +22,7 @@
 <blockquote id="gift-message" hidden></blockquote>
 <p class="note">Your membership includes up to five Pours each month at partner venues in your Circle. It starts when you accept it.</p>
 </section>
+<p id="gift-about" class="note" hidden>Downtown Pour Collective is a local membership community in downtown Livermore. Members visit independent partner venues each month, use their Pours in the DPC app, and get to know the people and places that make downtown feel like home.</p>
 <form id="identity-form" hidden novalidate>
 <label for="email">Your email</label>
 <input id="email" type="email" autocomplete="email" maxlength="254" required>
@@ -52,8 +54,27 @@
 <section id="claim-done" hidden>
 <p id="done-message"></p>
 <p id="done-term" class="note" hidden></p>
-<a id="open-app" class="button" href="/app">Get the DPC app</a>
+<div id="done-welcome">
+<h2>What your gift includes</h2>
+<ul class="gift-points">
+<li><strong>Up to five Pours each month</strong> at partner venues in downtown Livermore, one at each venue assigned to your Circle.</li>
+<li><strong>New venues to discover.</strong> Your venues are assigned each month, and you'll find them in the app.</li>
+<li><strong>A set length of membership.</strong> It started when you accepted your gift and ends on its own when the gift is over.</li>
+</ul>
+<h2 id="get-app-heading">Get the DPC app</h2>
+<div class="store-links" role="group" aria-labelledby="get-app-heading">
+<a class="button store-link" href="https://apps.apple.com/us/app/downtown-pour-collective/id6785630399" rel="noopener noreferrer">Download on the App Store<span>iPhone</span></a>
+<a class="button store-link" href="https://play.google.com/store/apps/details?id=com.brandilu.dpc" rel="noopener noreferrer">Get it on Google Play<span>Android</span></a>
+</div>
 <p id="done-sign-in" class="note">Sign in to the app with <strong id="done-email"></strong>. Choose Email me a code, then enter the six-digit code from your email.</p>
+<h2>How a Pour works</h2>
+<ol class="gift-steps">
+<li>Open the DPC app and pick one of your assigned venues.</li>
+<li>When you're ready to order, confirm your Pour in the app.</li>
+<li>Show staff the live screen and your photo ID, then enjoy your visit.</li>
+</ol>
+<p class="note">Check the app for each venue's Pour hours and what your Circle includes there.</p>
+</div>
 <button id="check-again" class="secondary" type="button" hidden>Check again</button>
 </section>
 </main>

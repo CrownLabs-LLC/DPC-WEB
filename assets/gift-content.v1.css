@@ -1,0 +1,16 @@
+/* Explanatory content on the gift pages (/gift, /gift-claim). Loaded after
+   pour-partner-invitation.v1.css and gift.v1.css; /assets/* is immutable, so
+   change this file under a new name. */
+.gift-lede{font-size:20px}
+.gift-about{border-top:1px solid #c4a35a40;padding-top:24px;margin:0 0 28px}
+.gift-about h2,#done-welcome h2{font:700 24px/1.25 Georgia,serif;margin:8px 0 16px}
+#done-welcome h2{margin-top:36px}
+.gift-about p{margin-bottom:16px}
+.gift-points,.gift-steps{margin:0 0 24px;padding-left:22px;font-size:17px}
+.gift-points li,.gift-steps li{margin:0 0 12px;padding-left:4px}
+.gift-points li::marker,.gift-steps li::marker{color:var(--gold);font-weight:bold}
+.store-links{display:grid;gap:12px;margin:0 0 20px}
+.store-links .store-link{margin:0;display:flex;flex-direction:column;justify-content:center;line-height:1.3}
+.store-link span{font-weight:normal;font-size:14px}
+@media (min-width:560px){.store-links{grid-template-columns:1fr 1fr}}
+#gift-about{margin-top:-4px}
