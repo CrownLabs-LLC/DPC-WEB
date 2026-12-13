@@ -150,7 +150,7 @@ for (const [name, html] of [['sitemap.xml', sitemap], ['index.html', home], ['jo
 console.log('PASS: gift claim page is unlisted, uncached and framed by no one');
 
 const welcomeText = visible(page.slice(page.indexOf('<div id="done-welcome"'), page.indexOf('<button id="check-again"')));
-for (const fact of [/The Coaster Passport/, /Livermore artist Annette Frei/,
+for (const fact of [/The Coaster Passport/, /Livermore artist Annette Frei/, /Three new coasters come out each month/,
   /Sunday through Thursday, redeem any time the venue is open\. On Friday and Saturday, redeem before 4:00 PM\./,
   /What’s next\./, /Nick, our founder, will send you a welcome email with an invite to our next weekly gathering/]) {
   assert.match(welcomeText, fact, `the welcome covers ${fact}`);

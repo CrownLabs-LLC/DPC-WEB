@@ -80,7 +80,7 @@ assert.match(page, priceBlock, 'the buyer sees prices before the form');
 const intro = visible(page.slice(page.indexOf('<section class="gift-hero"'), page.indexOf('<div id="status"')));
 for (const fact of [/local membership community/, /downtown Livermore/, /21 and older/, /5 Membership Pours each month/,
   /A Pour is a drink at one of our partner restaurants and bars in downtown Livermore/, /one at each of the five venues assigned to them every month/, /locally-owned restaurants, bars and makers/,
-  /The Coaster Passport/, /Livermore artist Annette Frei/, /Tap for beer\. Cellar for wine or beer\. Reserve for cocktails, spirits, wine or beer/,
+  /The Coaster Passport/, /Livermore artist Annette Frei/, /Three new coasters come out each month/, /Tap for beer\. Cellar for wine or beer\. Reserve for cocktails, spirits, wine or beer/,
   /DPC app/, /photo ID/, /1 or 3 months/, /starts when they accept/, /ends on its own/, /no charge to them/, /works only once/]) {
   assert.match(intro, fact, `the gift page explains DPC and the gift: ${fact}`);
 }
