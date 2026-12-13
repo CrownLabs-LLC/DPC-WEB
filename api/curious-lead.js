@@ -7,7 +7,9 @@
 // sends the email again. The email is always rendered from the saved entry
 // (never the retry's body), only the request holding the database claim sends
 // it, and Resend gets one idempotency key per entry, so overlapping retries or
-// a retry after a lost response cannot email Nick twice.
+// a retry after a lost response cannot email Nick twice. Resend keeps a key for
+// 24 hours, so once the first attempt is 23 hours old an unconfirmed entry is
+// no longer retried; it is left for a person to reconcile (DEPLOY.md 2h).
 import { Resend } from 'resend';
 import { buildNotification, CURIOUS_FORM_VERSION, curiousLeadConfiguration, curiousRateKey, validateCuriousLead } from './lib/curious-lead.js';
 
@@ -96,16 +98,24 @@ export default async function handler(req, res) {
   const entry = savedLead(saved.lead);
   if (!entry) return fail(503, UNAVAILABLE);
 
-  let claimed;
+  let claim;
   try {
-    claimed = await rpc(config, 'claim_curious_lead_notification', { p_lead_id: saved.leadId });
+    claim = await rpc(config, 'claim_curious_lead_notification', { p_lead_id: saved.leadId });
   } catch (err) {
     console.error('curious-lead: claim failed', err?.message);
     return fail(503, UNAVAILABLE);
   }
+  if (claim?.status === 'done') return res.status(200).json({ success: true });
+  if (claim?.status === 'reconcile') {
+    // The entry is saved; whether Nick got the first email is unknown and
+    // Resend can no longer de-duplicate it, so a person checks instead.
+    console.error('curious-lead: unconfirmed notification needs reconciliation', saved.leadId);
+    return res.status(200).json({ success: true });
+  }
   // Another request for this entry is sending right now (or did within the
   // last two minutes). Ask the visitor to retry rather than risk two emails.
-  if (claimed !== true) return fail(409, 'We’re still sending your details to Nick. Please wait a minute and try again.');
+  if (claim?.status === 'busy') return fail(409, 'We’re still sending your details to Nick. Please wait a minute and try again.');
+  if (claim?.status !== 'claimed' || typeof claim.claimId !== 'string') return fail(503, UNAVAILABLE);
 
   const message = buildNotification(entry.lead, entry.submittedAt);
   try {
@@ -122,7 +132,7 @@ export default async function handler(req, res) {
   } catch (err) {
     console.error('curious-lead: notify failed', err?.message);
     try {
-      await rpc(config, 'release_curious_lead_notification', { p_lead_id: saved.leadId });
+      await rpc(config, 'release_curious_lead_notification', { p_lead_id: saved.leadId, p_claim_id: claim.claimId });
     } catch (releaseErr) {
       // The claim expires on its own after two minutes.
       console.error('curious-lead: release failed', releaseErr?.message);

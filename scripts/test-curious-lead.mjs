@@ -42,7 +42,8 @@ const savedEntry = (change = {}) => ({ status: 'saved', leadId: 'lead-1', notify
 let calls = [];
 // register: what register_curious_lead returns; claim: whether this request wins the send;
 // resend: response for the email call.
-function upstream({ register = savedEntry(), registerOk = true, claim = true, claimOk = true, resend = { status: 200, body: { id: 'email-1' } }, markOk = true, releaseOk = true } = {}) {
+const claimed = { status: 'claimed', claimId: 'claim-1' };
+function upstream({ register = savedEntry(), registerOk = true, claim = claimed, claimOk = true, resend = { status: 200, body: { id: 'email-1' } }, markOk = true, releaseOk = true } = {}) {
   calls = [];
   global.fetch = async (url, options = {}) => {
     const u = String(url);
@@ -114,6 +115,25 @@ try {
   assert.equal(rpcCalls('release_curious_lead_notification').length, 0);
   const firstEmail = email;
 
+  // The claim reports Nick was already emailed: thanked, nothing sent.
+  upstream({ claim: { status: 'done' } });
+  assert.equal((await invoke(entry)).status, 200);
+  assert.equal(emailCalls().length, 0);
+
+  // First attempt over 23 hours old and never confirmed: saved, visitor thanked,
+  // no blind resend outside Resend's 24-hour de-duplication window.
+  upstream({ claim: { status: 'reconcile' } });
+  assert.equal((await invoke(entry)).status, 200);
+  assert.equal(emailCalls().length, 0);
+  assert.equal(rpcCalls('mark_curious_lead_notified').length + rpcCalls('release_curious_lead_notification').length, 0);
+
+  // An unexpected claim answer never sends.
+  for (const odd of [true, null, { status: 'claimed' }, { status: 'mystery' }]) {
+    upstream({ claim: odd });
+    assert.equal((await invoke(entry)).status, 503, JSON.stringify(odd));
+    assert.equal(emailCalls().length, 0);
+  }
+
   // Retry of an entry Nick already got: nothing is emailed again.
   upstream({ register: savedEntry({ notify: false }) });
   assert.equal((await invoke(entry)).status, 200);
@@ -127,7 +147,7 @@ try {
   assert.doesNotMatch(emailCalls()[0].body.text, /Edited answer|Jay|Sunday/);
 
   // Another request holds the claim: no email, the visitor is asked to retry shortly.
-  upstream({ claim: false });
+  upstream({ claim: { status: 'busy' } });
   const busy = await invoke(entry);
   assert.equal(busy.status, 409);
   assert.match(busy.body.message, /try again/);
@@ -139,7 +159,7 @@ try {
 
   // Overlapping retries for one entry: only the claim winner sends.
   let claims = 0;
-  upstream({ claim: () => ++claims === 1 });
+  upstream({ claim: () => (++claims === 1 ? claimed : { status: 'busy' }) });
   const overlapping = await Promise.all([invoke(entry), invoke(entry), invoke(entry)]);
   assert.deepEqual(overlapping.map(r => r.status).sort(), [200, 409, 409]);
   assert.equal(emailCalls().length, 1, 'Overlapping retries send one email');
@@ -157,7 +177,8 @@ try {
   assert.equal(failed.status, 502);
   assert.match(failed.body.message, /try again/);
   assert.equal(rpcCalls('mark_curious_lead_notified').length, 0, 'A failed email leaves the entry marked as not yet sent');
-  assert.deepEqual(rpcCalls('release_curious_lead_notification').map(c => c.body), [{ p_lead_id: 'lead-1' }]);
+  assert.deepEqual(rpcCalls('release_curious_lead_notification').map(c => c.body), [{ p_lead_id: 'lead-1', p_claim_id: 'claim-1' }],
+    'Only the claim that sent is released');
   upstream({ resend: { status: 500, body: { message: 'boom' } }, releaseOk: false });
   assert.equal((await invoke(entry)).status, 502, 'A failed release still reports the failed email');
   upstream();

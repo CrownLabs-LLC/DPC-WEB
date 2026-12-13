@@ -28,13 +28,18 @@ create table public.curious_leads (
   notified_at timestamptz,
   -- Set while one request is sending Nick's email, so overlapping retries
   -- cannot both send it. Expires on its own if that request dies.
-  notify_claimed_until timestamptz
+  notify_claim_id uuid,
+  notify_claimed_until timestamptz,
+  -- First time any request tried to email Nick. Resend only de-duplicates an
+  -- idempotency key for 24 hours, so after 23 hours an unconfirmed send is left
+  -- for a person to reconcile instead of being retried blindly.
+  notify_first_attempt_at timestamptz
 );
 create index curious_leads_created_at_idx on public.curious_leads (created_at);
 alter table public.curious_leads enable row level security;
 revoke all on public.curious_leads from public, anon, authenticated, service_role;
 grant select, insert on public.curious_leads to service_role;
-grant update (notified_at, notify_claimed_until) on public.curious_leads to service_role;
+grant update (notified_at, notify_claim_id, notify_claimed_until, notify_first_attempt_at) on public.curious_leads to service_role;
 comment on table public.curious_leads is
   'Homepage "Curious about DPC?" entries. Used only to contact the person about DPC. Nick is emailed each new entry.';
 
@@ -108,26 +113,46 @@ begin
 end;
 $$;
 
--- Only the request that wins this claim sends Nick's email. A claim lasts
--- two minutes; the API also sends with a Resend idempotency key per entry, so
--- a retry after a lost response or a failed mark cannot deliver a second copy.
+-- Only the request that wins this claim sends Nick's email. Returns
+--   {status:'claimed', claimId}  send now, then mark or release with claimId
+--   {status:'busy'}              another request holds the claim (2 minutes)
+--   {status:'done'}              Nick was already emailed
+--   {status:'reconcile'}         first attempt is over 23 hours old and was
+--                                never confirmed; a person checks it (DEPLOY.md 2h)
+-- The API also sends with a Resend idempotency key per entry, so a retry
+-- within Resend's 24-hour window after a lost response cannot deliver twice.
 create function public.claim_curious_lead_notification(p_lead_id uuid)
-returns boolean language sql security invoker set search_path = pg_catalog, public as $$
-  with claimed as (
-    update public.curious_leads set notify_claimed_until = clock_timestamp() + interval '2 minutes'
-    where id = p_lead_id and notified_at is null
-      and (notify_claimed_until is null or notify_claimed_until <= clock_timestamp())
-    returning 1
-  )
-  select exists (select 1 from claimed);
+returns jsonb language plpgsql security invoker set search_path = pg_catalog, public as $$
+declare
+  v_lead public.curious_leads%rowtype;
+  v_claim uuid := gen_random_uuid();
+begin
+  select * into v_lead from public.curious_leads where id = p_lead_id for update;
+  if not found then raise exception 'Unknown curious lead' using errcode = '22023'; end if;
+  if v_lead.notified_at is not null then return jsonb_build_object('status', 'done'); end if;
+  if v_lead.notify_first_attempt_at is not null
+    and v_lead.notify_first_attempt_at <= clock_timestamp() - interval '23 hours' then
+    return jsonb_build_object('status', 'reconcile');
+  end if;
+  if v_lead.notify_claimed_until is not null and v_lead.notify_claimed_until > clock_timestamp() then
+    return jsonb_build_object('status', 'busy');
+  end if;
+  update public.curious_leads set notify_claim_id = v_claim,
+    notify_claimed_until = clock_timestamp() + interval '2 minutes',
+    notify_first_attempt_at = coalesce(notify_first_attempt_at, clock_timestamp())
+  where id = p_lead_id;
+  return jsonb_build_object('status', 'claimed', 'claimId', v_claim);
+end;
 $$;
 
 -- After a failed send, lets the visitor's retry try again straight away.
-create function public.release_curious_lead_notification(p_lead_id uuid)
+-- Only the claim that sent can release itself, so a late failure never clears
+-- a newer request's claim.
+create function public.release_curious_lead_notification(p_lead_id uuid, p_claim_id uuid)
 returns boolean language sql security invoker set search_path = pg_catalog, public as $$
   with released as (
-    update public.curious_leads set notify_claimed_until = null
-    where id = p_lead_id and notified_at is null returning 1
+    update public.curious_leads set notify_claim_id = null, notify_claimed_until = null
+    where id = p_lead_id and notified_at is null and notify_claim_id = p_claim_id returning 1
   )
   select exists (select 1 from released);
 $$;
@@ -135,7 +160,7 @@ $$;
 create function public.mark_curious_lead_notified(p_lead_id uuid)
 returns boolean language sql security invoker set search_path = pg_catalog, public as $$
   with updated as (
-    update public.curious_leads set notified_at = clock_timestamp(), notify_claimed_until = null
+    update public.curious_leads set notified_at = clock_timestamp(), notify_claim_id = null, notify_claimed_until = null
     where id = p_lead_id and notified_at is null returning 1
   )
   select exists (select 1 from updated);
@@ -162,12 +187,12 @@ $$;
 
 revoke all on function public.curious_lead_form_version(), public.curious_lead_snapshot(public.curious_leads),
   public.register_curious_lead(uuid,text,text,text,text,text,text[],text,boolean,text,text),
-  public.claim_curious_lead_notification(uuid), public.release_curious_lead_notification(uuid),
+  public.claim_curious_lead_notification(uuid), public.release_curious_lead_notification(uuid,uuid),
   public.mark_curious_lead_notified(uuid), public.purge_expired_curious_leads(),
   public.delete_curious_leads_for_email(text) from public, anon, authenticated;
 grant execute on function public.curious_lead_form_version(), public.curious_lead_snapshot(public.curious_leads),
   public.register_curious_lead(uuid,text,text,text,text,text,text[],text,boolean,text,text),
-  public.claim_curious_lead_notification(uuid), public.release_curious_lead_notification(uuid),
+  public.claim_curious_lead_notification(uuid), public.release_curious_lead_notification(uuid,uuid),
   public.mark_curious_lead_notified(uuid), public.purge_expired_curious_leads(),
   public.delete_curious_leads_for_email(text) to service_role;
 

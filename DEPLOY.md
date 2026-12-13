@@ -544,16 +544,34 @@ code can merge before launch. **Go-live order:**
    the 14 days' notice the policy requires (§15).
 2. Apply `db/20261212_curious_leads.sql` to the Supabase project (preview
    `hohbsqkmrlhkstojfdgx` first, then production `ebiuspbgzggrdiaswpcc`).
-3. Set Vercel env vars for the environment and redeploy:
+3. Put the retention and reconciliation steps below on the site admin's and
+   Nick's calendars. Do this before the flag goes on.
+4. Set Vercel env vars for the environment and redeploy:
    - `CURIOUS_LEAD_ENABLED=true` (anything else keeps the form off)
    - `CURIOUS_LEAD_NOTIFY_TO` optional, comma-separated; defaults to
      nick@downtownpourcollective.com. On preview, point it at a tester's inbox.
    - `CURIOUS_LEAD_NOTIFY_FROM` optional; defaults to
      `DPC Website <partners@downtownpourcollective.com>`.
    - Reuses `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`.
-4. Submit one test entry and confirm the row and the email.
-5. Put the retention steps below on the site admin's and Nick's monthly
-   calendars before the flag goes on.
+5. Submit one test entry and confirm the row and the email.
+
+**Unconfirmed emails to Nick (reconciliation).** If Resend accepts the email
+but the confirmation is lost, the entry stays "not notified". Retries resend
+under the same Resend idempotency key, which Resend de-duplicates for 24
+hours. After 23 hours the API stops retrying that entry and logs
+`curious-lead: unconfirmed notification needs reconciliation`. Once a week, in
+the production SQL editor, the site admin runs:
+
+```sql
+select id, first_name, last_name, email, created_at, notify_first_attempt_at
+from public.curious_leads
+where notified_at is null and created_at < now() - interval '1 hour'
+order by created_at;
+```
+
+For each row, check with Nick (or the Resend dashboard) whether the "New
+website lead" email arrived. If it did not, forward the details to Nick by
+hand. Either way, then run `select public.mark_curious_lead_notified('<id>');`.
 
 **Retention and deletion requests.** The Privacy Policy (§10, from Dec 31, 2026)
 promises entries are deleted after 24 months, or sooner on request. Each entry
@@ -581,8 +599,10 @@ If the retention period in the policy changes, change `interval '24 months'` in
 Safety: five new entries per network per hour; a hidden field quietly drops
 simple bots. A retry after a failed email reuses the saved entry and emails its
 first saved answers; only the request holding a two-minute database claim
-sends, and Resend gets one idempotency key per entry, so overlapping retries or
-a retry after a lost response never email Nick twice. Tests: `node scripts/test-curious-lead.mjs` (offline) and
+sends, only that claim can release itself after a failure, and Resend gets one
+idempotency key per entry, so overlapping retries or a retry after a lost
+response never email Nick twice. After 23 hours an unconfirmed entry goes to
+reconciliation above instead of being retried. Tests: `node scripts/test-curious-lead.mjs` (offline) and
 `node scripts/test-curious-lead-db.mjs` (disposable Postgres, in `npm run test:db`).
 
 ## 3. GA4 — measurement ID
