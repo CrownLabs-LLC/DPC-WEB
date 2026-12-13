@@ -52,13 +52,33 @@ try {
   const first = lead({ email: ' Jamie@Example.COM ', first: ' Jamie ', phone: '  ' });
   const saved = result(call(first));
   assert.equal(saved.status, 'saved'); assert.equal(saved.notify, true);
+  const { createdAt, ...savedFields } = saved.lead;
+  assert.deepEqual(savedFields, { firstName: 'Jamie', lastName: 'Rivera', email: 'jamie@example.com', phone: null,
+    usuallyOrders: 'wine', bestDays: ['tue', 'thu'], heardAbout: 'A friend' }, 'Register returns the saved entry');
+  assert.ok(!Number.isNaN(new Date(createdAt).getTime()));
   assert.equal(sql(`select email || '|' || first_name || '|' || coalesce(phone, 'null') || '|' || source || '|' || array_to_string(best_days, ',') from curious_leads where id = ${quote(saved.leadId)}`),
     'jamie@example.com|Jamie|null|website|tue,thu');
 
   // Retry with the same request id: same entry, still needs the email until marked.
   const retry = result(call(first));
   assert.deepEqual(retry, saved); assert.equal(count(), '1');
+  // A retry with edited answers still gets the first saved answers.
+  assert.deepEqual(result(call({ ...first, first: 'Jay', heard: 'Edited', days: ['sun'] })), saved);
+
+  // Only one request at a time may send Nick's email for an entry.
+  const one = statement => sql(asService(statement)).split('\n').at(-1);
+  const claim = id => one(`select public.claim_curious_lead_notification(${quote(id)});`);
+  assert.equal(claim(saved.leadId), 't');
+  assert.equal(claim(saved.leadId), 'f', 'A held claim blocks a second sender');
+  assert.equal(one(`select public.release_curious_lead_notification(${quote(saved.leadId)});`), 't');
+  assert.equal(claim(saved.leadId), 't', 'After a failed send the retry can claim again');
+  sql(`update curious_leads set notify_claimed_until = clock_timestamp() - interval '1 second' where id = ${quote(saved.leadId)};`);
+  assert.equal(claim(saved.leadId), 't', 'An abandoned claim expires');
+  assert.equal(result(call(first)).notify, true, 'Still needs the email until marked');
   assert.equal(sql(asService(`select public.mark_curious_lead_notified(${quote(saved.leadId)});`)).split('\n').at(-1), 't');
+  assert.equal(sql(`select notify_claimed_until is null from curious_leads where id = ${quote(saved.leadId)}`), 't', 'Marking clears the claim');
+  assert.equal(claim(saved.leadId), 'f', 'Nothing to claim once notified');
+  assert.equal(one(`select public.release_curious_lead_notification(${quote(saved.leadId)});`), 'f');
   assert.equal(sql(asService(`select public.mark_curious_lead_notified(${quote(saved.leadId)});`)).split('\n').at(-1), 'f', 'Marking twice changes nothing');
   assert.equal(result(call(first)).notify, false, 'Nick is not emailed again once notified');
   // Same request id with a different email is refused.
@@ -93,19 +113,41 @@ try {
   const outcomes = await Promise.all(Array.from({ length: 6 }, () => concurrent(asService(call(racing)))));
   assert.equal(new Set(outcomes.map(o => JSON.parse(o.split('\n').at(-1)).leadId)).size, 1);
   assert.equal(Number(count()), before + 1);
+  // Concurrent claims for one entry: exactly one wins.
+  const racingId = JSON.parse(outcomes[0].split('\n').at(-1)).leadId;
+  const claims = await Promise.all(Array.from({ length: 6 }, () => concurrent(asService(`select public.claim_curious_lead_notification(${quote(racingId)});`))));
+  assert.deepEqual(claims.map(c => c.split('\n').at(-1)).sort(), ['f', 'f', 'f', 'f', 'f', 't']);
+
+  // Retention: entries older than 24 months are purged; a person's entries can be deleted on request.
+  const old = result(call(lead({ email: 'old@example.com' })));
+  const recent = result(call(lead({ email: 'recent@example.com' })));
+  sql(`update curious_leads set created_at = clock_timestamp() - interval '24 months 1 day' where id = ${quote(old.leadId)};`);
+  sql(`update curious_leads set created_at = clock_timestamp() - interval '23 months' where id = ${quote(recent.leadId)};`);
+  const total = Number(count());
+  assert.equal(one('select public.purge_expired_curious_leads();'), '1');
+  assert.equal(Number(count()), total - 1);
+  assert.equal(sql(`select count(*) from curious_leads where id = ${quote(old.leadId)}`), '0');
+  assert.equal(one('select public.purge_expired_curious_leads();'), '0');
+  result(call(lead({ email: 'recent@example.com' })));
+  assert.equal(one(`select public.delete_curious_leads_for_email(' Recent@Example.com ');`), '2');
+  assert.equal(sql("select count(*) from curious_leads where email = 'recent@example.com'"), '0');
 
   // Locked down: anon and authenticated can't read, write or call anything.
   for (const role of ['anon', 'authenticated']) {
     fails(`set role ${role}; select count(*) from public.curious_leads;`, /permission denied/);
     fails(`set role ${role}; insert into public.curious_lead_rate_limits values (repeat('a', 64), now(), 1);`, /permission denied/);
     fails(`set role ${role}; ${call(lead())}`, /permission denied/);
-    fails(`set role ${role}; select public.mark_curious_lead_notified(${quote(saved.leadId)});`, /permission denied/);
+    for (const fn of [`mark_curious_lead_notified(${quote(saved.leadId)})`, `claim_curious_lead_notification(${quote(saved.leadId)})`,
+      `release_curious_lead_notification(${quote(saved.leadId)})`, 'purge_expired_curious_leads()', `delete_curious_leads_for_email('jamie@example.com')`]) {
+      fails(`set role ${role}; select public.${fn};`, /permission denied/);
+    }
   }
-  // The service role can only change notified_at directly.
+  // The service role can only change the notification columns directly; deletes go through the retention functions.
   fails(asService(`update public.curious_leads set email = 'x@example.com';`), /permission denied/);
   fails(asService(`delete from public.curious_leads;`), /permission denied/);
+  fails(asService(`update public.curious_leads set created_at = now();`), /permission denied/);
   assert.equal(sql("select relrowsecurity from pg_class where relname = 'curious_leads'"), 't');
   assert.equal(sql("select relrowsecurity from pg_class where relname = 'curious_lead_rate_limits'"), 't');
 
-  console.log('PASS: curious lead migration, idempotent retries, notify marking, validation, 5-per-hour limit and reset, concurrency and RLS/grants.');
+  console.log('PASS: curious lead migration, idempotent retries, saved-entry snapshot, single-sender claim, notify marking, retention, validation, 5-per-hour limit and reset, concurrency and RLS/grants.');
 } finally { spawnSync('docker', ['rm', '--force', container], { encoding: 'utf8', timeout: 10000 }); }

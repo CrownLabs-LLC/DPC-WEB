@@ -4,11 +4,26 @@
 //
 // If the email to Nick fails, the entry is already saved and the visitor sees
 // an error; their retry carries the same requestId, saves nothing new and
-// sends the email again. Nick is never emailed twice for one successful entry.
+// sends the email again. The email is always rendered from the saved entry
+// (never the retry's body), only the request holding the database claim sends
+// it, and Resend gets one idempotency key per entry, so overlapping retries or
+// a retry after a lost response cannot email Nick twice.
 import { Resend } from 'resend';
 import { buildNotification, CURIOUS_FORM_VERSION, curiousLeadConfiguration, curiousRateKey, validateCuriousLead } from './lib/curious-lead.js';
 
 const UNAVAILABLE = 'Something stuck on our end. Please try again, or email hello@downtownpourcollective.com.';
+
+// The saved entry, as returned by register_curious_lead, in the shape the
+// email template uses.
+function savedLead(snapshot) {
+  if (!snapshot || typeof snapshot !== 'object') return null;
+  const { firstName, lastName, email, phone, usuallyOrders, bestDays, heardAbout, createdAt } = snapshot;
+  const submittedAt = new Date(createdAt);
+  if (![firstName, lastName, email, usuallyOrders, heardAbout].every(v => typeof v === 'string' && v)
+    || !(phone === null || typeof phone === 'string') || !Array.isArray(bestDays) || !bestDays.every(d => typeof d === 'string')
+    || Number.isNaN(submittedAt.getTime())) return null;
+  return { lead: { firstName, lastName, email, phone, usuallyOrders, bestDays, heardAbout }, submittedAt };
+}
 
 async function rpc(config, name, payload) {
   const response = await fetch(`${config.url}/rest/v1/rpc/${name}`, {
@@ -78,21 +93,40 @@ export default async function handler(req, res) {
   }
   if (saved?.status !== 'saved' || typeof saved.leadId !== 'string') return fail(503, UNAVAILABLE);
   if (saved.notify !== true) return res.status(200).json({ success: true });
+  const entry = savedLead(saved.lead);
+  if (!entry) return fail(503, UNAVAILABLE);
 
-  const message = buildNotification(lead);
+  let claimed;
+  try {
+    claimed = await rpc(config, 'claim_curious_lead_notification', { p_lead_id: saved.leadId });
+  } catch (err) {
+    console.error('curious-lead: claim failed', err?.message);
+    return fail(503, UNAVAILABLE);
+  }
+  // Another request for this entry is sending right now (or did within the
+  // last two minutes). Ask the visitor to retry rather than risk two emails.
+  if (claimed !== true) return fail(409, 'We’re still sending your details to Nick. Please wait a minute and try again.');
+
+  const message = buildNotification(entry.lead, entry.submittedAt);
   try {
     const result = await new Resend(config.resendKey).emails.send({
       from: config.notifyFrom,
       to: config.notifyTo,
-      replyTo: lead.email,
+      replyTo: entry.lead.email,
       subject: message.subject,
       text: message.text,
       html: message.html,
-    });
+    }, { idempotencyKey: `curious-lead-notify/${saved.leadId}` });
     // Resend v4 resolves with { data, error } instead of throwing.
     if (result?.error) throw new Error(result.error.message || 'Resend error');
   } catch (err) {
     console.error('curious-lead: notify failed', err?.message);
+    try {
+      await rpc(config, 'release_curious_lead_notification', { p_lead_id: saved.leadId });
+    } catch (releaseErr) {
+      // The claim expires on its own after two minutes.
+      console.error('curious-lead: release failed', releaseErr?.message);
+    }
     return fail(502, UNAVAILABLE);
   }
   try {

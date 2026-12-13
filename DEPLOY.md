@@ -552,10 +552,37 @@ code can merge before launch. **Go-live order:**
      `DPC Website <partners@downtownpourcollective.com>`.
    - Reuses `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`.
 4. Submit one test entry and confirm the row and the email.
+5. Put the retention steps below on the site admin's and Nick's monthly
+   calendars before the flag goes on.
+
+**Retention and deletion requests.** The Privacy Policy (§10, from Dec 31, 2026)
+promises entries are deleted after 24 months, or sooner on request. Each entry
+exists in two places, and both need the same treatment:
+
+- *The database row* (site admin). Once a month, in the Supabase SQL editor for
+  production, run `select public.purge_expired_curious_leads();`. It deletes
+  rows older than 24 months and returns how many. For a deletion request, run
+  `select public.delete_curious_leads_for_email('person@example.com');` and
+  confirm the count is at least 1 (0 means no entry under that address).
+- *Nick's copy of the email* (Nick). Once a month, delete "New website lead:"
+  emails older than 24 months from his inbox and Trash. For a deletion request,
+  search his mailbox for the person's address and delete those emails and any
+  replies that hold their details.
+- Reply to the person once both are done. Requests arrive through the contact
+  addresses in the Privacy Policy.
+- If a prospect later joins, the entry is not copied into their member record
+  and is not kept longer because they joined. It is deleted on the same
+  24-month schedule. What they give when they join is a separate member record
+  that follows the member retention rules in §10.
+
+If the retention period in the policy changes, change `interval '24 months'` in
+`purge_expired_curious_leads` (and its test) to match.
 
 Safety: five new entries per network per hour; a hidden field quietly drops
-simple bots; a retry after a failed email reuses the same entry and never
-emails Nick twice. Tests: `node scripts/test-curious-lead.mjs` (offline) and
+simple bots. A retry after a failed email reuses the saved entry and emails its
+first saved answers; only the request holding a two-minute database claim
+sends, and Resend gets one idempotency key per entry, so overlapping retries or
+a retry after a lost response never email Nick twice. Tests: `node scripts/test-curious-lead.mjs` (offline) and
 `node scripts/test-curious-lead-db.mjs` (disposable Postgres, in `npm run test:db`).
 
 ## 3. GA4 — measurement ID

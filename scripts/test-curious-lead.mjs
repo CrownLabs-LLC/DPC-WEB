@@ -32,19 +32,26 @@ const valid = () => ({
   website: '',
 });
 
+// The entry as the database saved it (what register_curious_lead returns).
+const snapshot = (change = {}) => ({
+  firstName: 'Jamie', lastName: 'Rivera', email: 'jamie.rivera+dpc@example.com', phone: '(925) 555-0142',
+  usuallyOrders: 'depends', bestDays: ['tue', 'thu'], heardAbout: 'A friend at Swirl', createdAt: '2026-12-29T01:30:00.123456+00:00', ...change,
+});
+const savedEntry = (change = {}) => ({ status: 'saved', leadId: 'lead-1', notify: true, lead: snapshot(), ...change });
+
 let calls = [];
-// db: { status, notify } returned by register; resend: response for the email call.
-function upstream({ register = { status: 'saved', leadId: 'lead-1', notify: true }, registerOk = true, resend = { status: 200, body: { id: 'email-1' } }, markOk = true } = {}) {
+// register: what register_curious_lead returns; claim: whether this request wins the send;
+// resend: response for the email call.
+function upstream({ register = savedEntry(), registerOk = true, claim = true, claimOk = true, resend = { status: 200, body: { id: 'email-1' } }, markOk = true, releaseOk = true } = {}) {
   calls = [];
   global.fetch = async (url, options = {}) => {
     const u = String(url);
     calls.push({ url: u, options, body: options.body ? JSON.parse(options.body) : null });
-    if (u.endsWith('/rest/v1/rpc/register_curious_lead')) {
-      return new Response(JSON.stringify(register), { status: registerOk ? 200 : 500, headers: { 'content-type': 'application/json' } });
-    }
-    if (u.endsWith('/rest/v1/rpc/mark_curious_lead_notified')) {
-      return new Response(JSON.stringify(true), { status: markOk ? 200 : 500, headers: { 'content-type': 'application/json' } });
-    }
+    const json = (value, ok = true) => new Response(JSON.stringify(value), { status: ok ? 200 : 500, headers: { 'content-type': 'application/json' } });
+    if (u.endsWith('/rest/v1/rpc/register_curious_lead')) return json(register, registerOk);
+    if (u.endsWith('/rest/v1/rpc/claim_curious_lead_notification')) return json(typeof claim === 'function' ? claim() : claim, claimOk);
+    if (u.endsWith('/rest/v1/rpc/release_curious_lead_notification')) return json(true, releaseOk);
+    if (u.endsWith('/rest/v1/rpc/mark_curious_lead_notified')) return json(true, markOk);
     if (u.includes('api.resend.com')) {
       return new Response(JSON.stringify(resend.body), { status: resend.status, headers: { 'content-type': 'application/json' } });
     }
@@ -64,6 +71,7 @@ async function invoke(body = valid(), method = 'POST', headers = {}) {
 }
 const rpcCalls = name => calls.filter(c => c.url.endsWith('/rpc/' + name));
 const emailCalls = () => calls.filter(c => c.url.includes('api.resend.com'));
+const idempotencyKey = call => new Headers(call.options.headers).get('Idempotency-Key');
 
 try {
   // Happy path: saved, Nick emailed once, marked notified.
@@ -97,27 +105,74 @@ try {
   assert.match(email.body.text, /Usually orders: Depends on the night/);
   assert.match(email.body.text, /Best days: Tuesday, Thursday/);
   assert.match(email.body.text, /Phone: \(925\) 555-0142/);
+  assert.match(email.body.text, /Submitted: Mon, Dec 28, 2026, 5:30 PM PST/, 'Submission time comes from the saved entry');
+  assert.equal(idempotencyKey(email), 'curious-lead-notify/lead-1', 'One Resend idempotency key per saved entry');
+  assert.deepEqual(rpcCalls('claim_curious_lead_notification').map(c => c.body), [{ p_lead_id: 'lead-1' }]);
+  assert.ok(calls.indexOf(rpcCalls('claim_curious_lead_notification')[0]) < calls.indexOf(email), 'Claim before sending');
   assert.equal(rpcCalls('mark_curious_lead_notified').length, 1);
   assert.deepEqual(rpcCalls('mark_curious_lead_notified')[0].body, { p_lead_id: 'lead-1' });
+  assert.equal(rpcCalls('release_curious_lead_notification').length, 0);
+  const firstEmail = email;
 
   // Retry of an entry Nick already got: nothing is emailed again.
-  upstream({ register: { status: 'saved', leadId: 'lead-1', notify: false } });
+  upstream({ register: savedEntry({ notify: false }) });
   assert.equal((await invoke(entry)).status, 200);
   assert.equal(emailCalls().length, 0);
+  assert.equal(rpcCalls('claim_curious_lead_notification').length, 0);
 
-  // Email failure (Resend resolves with an error body) -> visitor sees an error; retry resends.
+  // A retry with edited answers emails the first saved answers, not the edits.
+  upstream();
+  assert.equal((await invoke({ ...entry, firstName: 'Jay', heardAbout: 'Edited answer', bestDays: ['sun'] })).status, 200);
+  assert.deepEqual(emailCalls()[0].body, firstEmail.body, 'Same message as the first attempt');
+  assert.doesNotMatch(emailCalls()[0].body.text, /Edited answer|Jay|Sunday/);
+
+  // Another request holds the claim: no email, the visitor is asked to retry shortly.
+  upstream({ claim: false });
+  const busy = await invoke(entry);
+  assert.equal(busy.status, 409);
+  assert.match(busy.body.message, /try again/);
+  assert.equal(emailCalls().length, 0);
+  assert.equal(rpcCalls('mark_curious_lead_notified').length, 0);
+  upstream({ claimOk: false });
+  assert.equal((await invoke(entry)).status, 503);
+  assert.equal(emailCalls().length, 0);
+
+  // Overlapping retries for one entry: only the claim winner sends.
+  let claims = 0;
+  upstream({ claim: () => ++claims === 1 });
+  const overlapping = await Promise.all([invoke(entry), invoke(entry), invoke(entry)]);
+  assert.deepEqual(overlapping.map(r => r.status).sort(), [200, 409, 409]);
+  assert.equal(emailCalls().length, 1, 'Overlapping retries send one email');
+
+  // A malformed saved entry is never emailed.
+  for (const bad of [savedEntry({ lead: undefined }), savedEntry({ lead: snapshot({ createdAt: 'never' }) }), savedEntry({ lead: snapshot({ bestDays: 'mon' }) })]) {
+    upstream({ register: bad });
+    assert.equal((await invoke(entry)).status, 503);
+    assert.equal(emailCalls().length + rpcCalls('claim_curious_lead_notification').length, 0);
+  }
+
+  // Email failure (Resend resolves with an error body) -> claim released, visitor sees an error; retry resends.
   upstream({ resend: { status: 401, body: { statusCode: 401, name: 'validation_error', message: 'API key is invalid' } } });
   const failed = await invoke(entry);
   assert.equal(failed.status, 502);
   assert.match(failed.body.message, /try again/);
   assert.equal(rpcCalls('mark_curious_lead_notified').length, 0, 'A failed email leaves the entry marked as not yet sent');
-  upstream({ register: { status: 'saved', leadId: 'lead-1', notify: true } });
+  assert.deepEqual(rpcCalls('release_curious_lead_notification').map(c => c.body), [{ p_lead_id: 'lead-1' }]);
+  upstream({ resend: { status: 500, body: { message: 'boom' } }, releaseOk: false });
+  assert.equal((await invoke(entry)).status, 502, 'A failed release still reports the failed email');
+  upstream();
   assert.equal((await invoke(entry)).status, 200);
   assert.equal(emailCalls().length, 1);
 
-  // Mark failure after a sent email still thanks the visitor.
+  // Email sent but the notified mark failed: the visitor is thanked, and a later retry
+  // repeats the identical send under the same idempotency key, which Resend delivers once.
   upstream({ markOk: false });
-  assert.equal((await invoke()).status, 200);
+  assert.equal((await invoke(entry)).status, 200);
+  const beforeLostMark = emailCalls()[0];
+  upstream({ resend: { status: 200, body: { id: 'email-1' } } });
+  assert.equal((await invoke(entry)).status, 200);
+  assert.deepEqual(emailCalls()[0].body, beforeLostMark.body);
+  assert.equal(idempotencyKey(emailCalls()[0]), idempotencyKey(beforeLostMark));
 
   // Database down / rate limited.
   upstream({ registerOk: false });
@@ -162,7 +217,7 @@ try {
     assert.match(result.body.message, message, JSON.stringify(change));
     assert.equal(calls.length, 0, 'Invalid entries never reach the database or Resend');
   }
-  upstream();
+  upstream({ register: savedEntry({ lead: snapshot({ phone: null }) }) });
   const noPhone = await invoke({ ...valid(), phone: '' });
   assert.equal(noPhone.status, 200, 'Phone is optional');
   assert.equal(rpcCalls('register_curious_lead')[0].body.p_phone, null);
@@ -229,6 +284,7 @@ try {
   // The database and API agree on the form version and choices.
   const migration = readFileSync(new URL('../db/20261212_curious_leads.sql', import.meta.url), 'utf8');
   assert.ok(migration.includes(`'${CURIOUS_FORM_VERSION}'::text`));
+  assert.ok(migration.includes("interval '24 months'"), 'Retention matches the Privacy Policy notice');
   assert.ok(migration.includes("usually_orders in ('wine', 'beer', 'cocktails', 'depends')"));
   assert.ok(migration.includes("array['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']"));
 

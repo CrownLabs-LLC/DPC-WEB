@@ -25,13 +25,16 @@ create table public.curious_leads (
   form_version text not null,
   source text not null default 'website' check (source = 'website'),
   created_at timestamptz not null default clock_timestamp(),
-  notified_at timestamptz
+  notified_at timestamptz,
+  -- Set while one request is sending Nick's email, so overlapping retries
+  -- cannot both send it. Expires on its own if that request dies.
+  notify_claimed_until timestamptz
 );
 create index curious_leads_created_at_idx on public.curious_leads (created_at);
 alter table public.curious_leads enable row level security;
 revoke all on public.curious_leads from public, anon, authenticated, service_role;
 grant select, insert on public.curious_leads to service_role;
-grant update (notified_at) on public.curious_leads to service_role;
+grant update (notified_at, notify_claimed_until) on public.curious_leads to service_role;
 comment on table public.curious_leads is
   'Homepage "Curious about DPC?" entries. Used only to contact the person about DPC. Nick is emailed each new entry.';
 
@@ -44,6 +47,16 @@ alter table public.curious_lead_rate_limits enable row level security;
 revoke all on public.curious_lead_rate_limits from public, anon, authenticated, service_role;
 grant select, insert, update, delete on public.curious_lead_rate_limits to service_role;
 
+-- The saved entry as the API renders Nick's email from it. A retry always
+-- gets the first saved answers, never the answers in the retry's own body.
+create function public.curious_lead_snapshot(p_lead public.curious_leads)
+returns jsonb language sql stable security invoker set search_path = pg_catalog as $$
+  select jsonb_build_object('firstName', p_lead.first_name, 'lastName', p_lead.last_name,
+    'email', p_lead.email, 'phone', p_lead.phone, 'usuallyOrders', p_lead.usually_orders,
+    'bestDays', to_jsonb(p_lead.best_days), 'heardAbout', p_lead.heard_about,
+    'createdAt', p_lead.created_at);
+$$;
+
 -- Saves one entry per browser request id. A retry with the same request id
 -- (for example after the notification email failed) saves nothing new and
 -- says whether Nick still needs to be emailed.
@@ -54,7 +67,6 @@ returns jsonb language plpgsql security invoker set search_path = pg_catalog, pu
 declare
   v_email text := lower(btrim(p_email));
   v_prior public.curious_leads%rowtype;
-  v_id uuid;
 begin
   if p_request_id is null or p_email is null or p_age_confirmed is not true
     or p_form_version is distinct from public.curious_lead_form_version()
@@ -68,7 +80,8 @@ begin
     if v_prior.email is distinct from v_email then
       raise exception 'Request intent mismatch' using errcode = '22023';
     end if;
-    return jsonb_build_object('status', 'saved', 'leadId', v_prior.id, 'notify', v_prior.notified_at is null);
+    return jsonb_build_object('status', 'saved', 'leadId', v_prior.id, 'notify', v_prior.notified_at is null,
+      'lead', public.curious_lead_snapshot(v_prior));
   end if;
 
   -- Five new entries per network per hour is plenty for a household.
@@ -89,25 +102,73 @@ begin
     best_days, heard_about, age_confirmed, form_version)
   values(p_request_id, btrim(p_first_name), btrim(p_last_name), v_email, nullif(btrim(p_phone), ''),
     p_usually_orders, p_best_days, btrim(p_heard_about), p_age_confirmed, p_form_version)
-  returning id into v_id;
-  return jsonb_build_object('status', 'saved', 'leadId', v_id, 'notify', true);
+  returning * into v_prior;
+  return jsonb_build_object('status', 'saved', 'leadId', v_prior.id, 'notify', true,
+    'lead', public.curious_lead_snapshot(v_prior));
 end;
+$$;
+
+-- Only the request that wins this claim sends Nick's email. A claim lasts
+-- two minutes; the API also sends with a Resend idempotency key per entry, so
+-- a retry after a lost response or a failed mark cannot deliver a second copy.
+create function public.claim_curious_lead_notification(p_lead_id uuid)
+returns boolean language sql security invoker set search_path = pg_catalog, public as $$
+  with claimed as (
+    update public.curious_leads set notify_claimed_until = clock_timestamp() + interval '2 minutes'
+    where id = p_lead_id and notified_at is null
+      and (notify_claimed_until is null or notify_claimed_until <= clock_timestamp())
+    returning 1
+  )
+  select exists (select 1 from claimed);
+$$;
+
+-- After a failed send, lets the visitor's retry try again straight away.
+create function public.release_curious_lead_notification(p_lead_id uuid)
+returns boolean language sql security invoker set search_path = pg_catalog, public as $$
+  with released as (
+    update public.curious_leads set notify_claimed_until = null
+    where id = p_lead_id and notified_at is null returning 1
+  )
+  select exists (select 1 from released);
 $$;
 
 create function public.mark_curious_lead_notified(p_lead_id uuid)
 returns boolean language sql security invoker set search_path = pg_catalog, public as $$
   with updated as (
-    update public.curious_leads set notified_at = clock_timestamp()
+    update public.curious_leads set notified_at = clock_timestamp(), notify_claimed_until = null
     where id = p_lead_id and notified_at is null returning 1
   )
   select exists (select 1 from updated);
 $$;
 
-revoke all on function public.curious_lead_form_version(),
+-- Retention (Privacy Policy §10): entries are kept 24 months, or less on
+-- request. See DEPLOY.md §2h for who runs these and when. These two run as the
+-- table owner so the API role itself never gets a general delete grant.
+create function public.purge_expired_curious_leads()
+returns integer language sql security definer set search_path = pg_catalog, public as $$
+  with gone as (
+    delete from public.curious_leads where created_at < clock_timestamp() - interval '24 months' returning 1
+  )
+  select count(*)::integer from gone;
+$$;
+
+create function public.delete_curious_leads_for_email(p_email text)
+returns integer language sql security definer set search_path = pg_catalog, public as $$
+  with gone as (
+    delete from public.curious_leads where email = lower(btrim(p_email)) returning 1
+  )
+  select count(*)::integer from gone;
+$$;
+
+revoke all on function public.curious_lead_form_version(), public.curious_lead_snapshot(public.curious_leads),
   public.register_curious_lead(uuid,text,text,text,text,text,text[],text,boolean,text,text),
-  public.mark_curious_lead_notified(uuid) from public, anon, authenticated;
-grant execute on function public.curious_lead_form_version(),
+  public.claim_curious_lead_notification(uuid), public.release_curious_lead_notification(uuid),
+  public.mark_curious_lead_notified(uuid), public.purge_expired_curious_leads(),
+  public.delete_curious_leads_for_email(text) from public, anon, authenticated;
+grant execute on function public.curious_lead_form_version(), public.curious_lead_snapshot(public.curious_leads),
   public.register_curious_lead(uuid,text,text,text,text,text,text[],text,boolean,text,text),
-  public.mark_curious_lead_notified(uuid) to service_role;
+  public.claim_curious_lead_notification(uuid), public.release_curious_lead_notification(uuid),
+  public.mark_curious_lead_notified(uuid), public.purge_expired_curious_leads(),
+  public.delete_curious_leads_for_email(text) to service_role;
 
 commit;
