@@ -68,7 +68,7 @@ test('recipient previews, verifies, claims through a lost response, and is point
   await expect(page.locator('#done-term')).toHaveText('Your 3-month Cellar Circle membership runs through March 4, 2027.');
   await expect(page.getByRole('link', { name: /App Store/ })).toHaveAttribute('href', 'https://apps.apple.com/us/app/downtown-pour-collective/id6785630399');
   await expect(page.getByRole('link', { name: /Google Play/ })).toHaveAttribute('href', 'https://play.google.com/store/apps/details?id=com.brandilu.dpc');
-  await expect(page.locator('#done-welcome')).toContainText('Up to five Pours each month');
+  await expect(page.locator('#done-welcome')).toContainText('5 Membership Pours each month');
   await expect(page.locator('#done-giver')).toHaveText('A gift from Pat');
   await expect(page.locator('#done-gift-message')).toHaveText('Happy birthday!\nSee you downtown.');
   await expect(page.locator('#done-message')).toBeHidden();

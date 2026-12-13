@@ -110,7 +110,7 @@ assert.match(page, /<p id="gift-about" class="note" hidden>Downtown Pour Collect
 assert.match(script, /\$\('gift-about'\)\.hidden = !\(mode === 'claim'/, 'the about note shows only with an unclaimed gift');
 assert.match(script, /\$\('done-welcome'\)\.hidden = result\.status === 'support'/, 'no welcome or app links when support must step in');
 const welcome = visible(page.slice(page.indexOf('<div id="done-welcome">'), page.indexOf('<button id="check-again"')));
-assert.match(welcome, /Up to five Pours each month/);
+assert.match(welcome, /5 Membership Pours each month/);
 assert.match(welcome, /downtown Livermore/);
 assert.match(welcome, /ends on its own/);
 assert.match(welcome, /live screen and your photo ID/);
