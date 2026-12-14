@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="/assets/pour-partner-invitation.v1.css">
 <link rel="stylesheet" href="/assets/gift.v1.css">
 <script id="turnstile-api-script" src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
-<script src="/assets/gift.v1.js" defer></script>
+<script src="/assets/gift.v2.js" defer></script>
 </head>
 <body>
 <header id="site-header"><a href="/">Downtown Pour Collective</a></header>
@@ -36,6 +36,7 @@
 <label for="personal-message">Personal message (optional)</label>
 <textarea id="personal-message" maxlength="300" rows="4"></textarea>
 <p class="note"><span id="message-count">0</span>/300 characters</p>
+<label class="choice" id="age-choice"><input id="buyer-over-21" type="checkbox" required><span>I'm 21 or older.</span></label>
 <label class="choice" id="terms-choice"><input id="buyer-terms" type="checkbox" required><span>I agree to the <a id="buyer-terms-link" target="_blank" rel="noopener noreferrer">gift purchase terms</a>.</span></label>
 <div id="turnstile-slot" class="turnstile-wrap"></div>
 <p class="note">You'll review the total and pay on the next page.</p>

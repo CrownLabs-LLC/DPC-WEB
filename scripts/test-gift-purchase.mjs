@@ -4,7 +4,7 @@ import vm from 'node:vm';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const [page, confirmation, script, vercelSource, sitemap, home, join] = await Promise.all([
-  read('gift.html'), read('gift-confirmation.html'), read('assets/gift.v1.js'), read('vercel.json'),
+  read('gift.html'), read('gift-confirmation.html'), read('assets/gift.v2.js'), read('vercel.json'),
   read('sitemap.xml'), read('index.html'), read('join.html'),
 ]);
 
@@ -38,9 +38,22 @@ assert.match(page, /id="buyer-terms-link"(?![^>]*href)/, 'no terms URL is hard-c
 console.log('PASS: gift purchase fails closed without a configured buyer terms version');
 
 const requestBody = gift.buildRequestBody({ circle: 'cellar', term: '3', buyerName: ' Pat ', buyerEmail: ' pat@example.com ',
-  personalMessage: '  ', buyerTermsVersion: 'v1', acceptedAt: '2027-01-01T00:00:00.000Z', challengeToken: 't' });
+  personalMessage: '  ', buyerTermsVersion: 'v1', acceptedAt: '2027-01-01T00:00:00.000Z', buyerOver21: true, challengeToken: 't' });
 assert.deepEqual(Object.keys(requestBody).sort(),
-  ['acceptedAt', 'buyerEmail', 'buyerName', 'buyerTermsVersion', 'challengeToken', 'circle', 'personalMessage', 'termMonths']);
+  ['acceptedAt', 'buyerEmail', 'buyerName', 'buyerOver21', 'buyerTermsVersion', 'challengeToken', 'circle', 'personalMessage', 'termMonths']);
+assert.equal(requestBody.buyerOver21, true);
+for (const unticked of [false, undefined, 'true', 1]) {
+  assert.equal(gift.buildRequestBody({ circle: 'tap', term: '1', buyerName: 'P', buyerEmail: 'p@example.com', personalMessage: '',
+    buyerTermsVersion: 'v1', acceptedAt: 'x', buyerOver21: unticked, challengeToken: 't' }).buyerOver21, false,
+    `only a ticked box sends true (${String(unticked)})`);
+}
+assert.match(page, /<input id="buyer-over-21" type="checkbox" required><span>I'm 21 or older\.<\/span>/,
+  'the buyer confirms 21+ with the same words as the claim page');
+assert.ok(page.indexOf('id="buyer-over-21"') < page.indexOf('id="gift-submit"'), 'the age box comes before Continue');
+assert.match(page, /<script src="\/assets\/gift\.v2\.js" defer><\/script>/,
+  'the page loads the age-check script under a new name, so a cached copy of the old script cannot be used');
+assert.doesNotMatch(page, /gift\.v1\.js/, 'the page no longer loads the old gift script');
+assert.match(script, /!ageBox\.checked/, 'Continue stays disabled until the age box is ticked');
 assert.equal(requestBody.termMonths, 3);
 assert.equal(requestBody.personalMessage, null);
 assert.doesNotMatch(script.replace(/\/\*[\s\S]*?\*\//g, ''), /price|amount|coupon|discount|founding|welcome/i, 'the page never chooses pricing');
@@ -51,7 +64,7 @@ console.log('PASS: gift request carries no client pricing and redirects only to 
 
 const visible = (html) => html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ');
 const forbidden = /gift card|voucher|coupon|discount|stored value|cash value|worth|valued at|credit balance|drink credit|\$\s?\d|per[- ]Pour|reimburse|Schedule A/i;
-for (const [name, text] of [['gift.html', visible(page)], ['gift-confirmation.html', visible(confirmation)], ['gift.v1.js', script.replace(/\/\*[\s\S]*?\*\//g, '')]]) {
+for (const [name, text] of [['gift.html', visible(page)], ['gift-confirmation.html', visible(confirmation)], ['gift.v2.js', script.replace(/\/\*[\s\S]*?\*\//g, '')]]) {
   assert.doesNotMatch(text, forbidden, `${name} uses forbidden pricing or stored-value language`);
 }
 assert.match(page, /Whoever claims it first receives the membership/);

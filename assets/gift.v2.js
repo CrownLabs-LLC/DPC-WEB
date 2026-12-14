@@ -40,6 +40,8 @@
       personalMessage: fields.personalMessage.trim() || null,
       buyerTermsVersion: fields.buyerTermsVersion,
       acceptedAt: fields.acceptedAt,
+      // Counsel asked that the buyer confirm 21+ before purchase; only a ticked box sends true.
+      buyerOver21: fields.buyerOver21 === true,
       challengeToken: fields.challengeToken,
     };
   }
@@ -58,6 +60,7 @@
   var form = document.getElementById('gift-form');
   var submit = document.getElementById('gift-submit');
   var termsBox = document.getElementById('buyer-terms');
+  var ageBox = document.getElementById('buyer-over-21');
   var termsLink = document.getElementById('buyer-terms-link');
   var message = document.getElementById('personal-message');
   var messageCount = document.getElementById('message-count');
@@ -81,7 +84,7 @@
   }
 
   function refreshSubmit() {
-    submit.disabled = submitting || !buyerTerms || !termsBox.checked || !challengeToken
+    submit.disabled = submitting || !buyerTerms || !ageBox.checked || !termsBox.checked || !challengeToken
       || !selected('circle') || !selected('term') || !form.checkValidity();
   }
 
@@ -148,6 +151,7 @@
       personalMessage: message.value,
       buyerTermsVersion: buyerTerms.version,
       acceptedAt: new Date().toISOString(),
+      buyerOver21: ageBox.checked,
       challengeToken: challengeToken,
     });
     fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
@@ -164,6 +168,7 @@
           loadTerms();
           return;
         }
+        if (code === 'AGE_CONFIRMATION_REQUIRED') { showError('Please confirm you are 21 or older.'); return; }
         if (code === 'RATE_LIMITED') { showError('Too many attempts. Please try again in a little while.'); return; }
         showError((result && result.error && result.error.message) || 'Checkout could not be started. Please try again.');
       })
