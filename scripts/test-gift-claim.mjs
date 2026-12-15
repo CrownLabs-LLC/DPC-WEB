@@ -106,6 +106,9 @@ for (const store of storeLinks) {
 assert.match(page, /<script src="\/assets\/gift-claim\.v4\.js" defer><\/script>/,
   'the page loads the claim script under a new name, so a cached copy of the old script cannot be used');
 assert.doesNotMatch(page, /gift-claim\.v[123]\.js/);
+// Same benefit wording before and after claim as the purchase page (Decision #64).
+assert.match(page, /you're a regular member with 5 Membership Pours each month/);
+assert.doesNotMatch(page, /up to (five|5)/i, 'the claim page never says "up to five"');
 assert.match(page, /<p id="gift-about" class="note" hidden>Downtown Pour Collective is a local membership community/);
 assert.match(script, /\$\('gift-about'\)\.hidden = !\(mode === 'claim'/, 'the about note shows only with an unclaimed gift');
 assert.match(script, /\$\('done-welcome'\)\.hidden = result\.status === 'support'/, 'no welcome or app links when support must step in');
