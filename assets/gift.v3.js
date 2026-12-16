@@ -132,9 +132,11 @@
       .catch(showUnavailable);
   }
 
-  message.addEventListener('input', function () {
+  function updateMessageCount() {
     messageCount.textContent = String(Array.from(message.value).length);
-  });
+  }
+  message.addEventListener('input', updateMessageCount);
+  updateMessageCount();
   form.addEventListener('input', refreshSubmit);
   form.addEventListener('change', refreshSubmit);
   form.addEventListener('submit', function (event) {

@@ -53,6 +53,7 @@ test('recipient previews, verifies, claims through a lost response, and is point
   await page.goto(`/gift-claim#${token}`);
   await expect(page.locator('#gift-summary')).toHaveText('Pat gave you a 3-month Cellar Circle membership to Downtown Pour Collective.');
   await expect(page.locator('#gift-message')).toHaveText('Happy birthday!\nSee you downtown.');
+  await expect(page.locator('#gift-about')).toContainText('local membership community in downtown Livermore');
   await page.screenshot({ path: info.outputPath('preview.png'), fullPage: true });
   await verify(page);
   await expect(page.locator('#verified-email')).toHaveText('sam@example.test');
@@ -65,8 +66,20 @@ test('recipient previews, verifies, claims through a lost response, and is point
   await page.getByRole('button', { name: 'Accept my gift' }).click();
   await expect(page.locator('#page-title')).toHaveText('Your gift membership is ready');
   await expect(page.locator('#done-term')).toHaveText('Your 3-month Cellar Circle membership runs through March 4, 2027.');
-  await expect(page.getByRole('link', { name: 'Get the DPC app' })).toHaveAttribute('href', '/app');
+  await expect(page.getByRole('link', { name: /App Store/ })).toHaveAttribute('href', 'https://apps.apple.com/us/app/downtown-pour-collective/id6785630399');
+  await expect(page.getByRole('link', { name: /Google Play/ })).toHaveAttribute('href', 'https://play.google.com/store/apps/details?id=com.brandilu.dpc');
+  await expect(page.locator('#done-welcome')).toContainText('5 Membership Pours each month');
+  await expect(page.locator('#done-giver')).toHaveText('A gift from Pat');
+  await expect(page.locator('#done-gift-message')).toHaveText('Happy birthday!\nSee you downtown.');
+  await expect(page.locator('#done-message')).toBeHidden();
+  await expect(page.locator('#done-welcome')).toContainText('On Friday and Saturday, redeem before 4:00 PM.');
+  await expect(page.locator('#done-next')).toContainText('welcome email with an invite to our next weekly gathering');
+  await expect(page.locator('#done-circle [data-circle="cellar"]')).toBeVisible();
+  await expect(page.locator('#done-circle [data-circle="tap"]')).toBeHidden();
+  expect(await page.evaluate(() => document.fonts.check('700 30px "Playfair Display"'))).toBe(true);
+  await expect(page.locator('#gift-about')).toBeHidden();
   await expect(page.locator('#done-email')).toHaveText('sam@example.test');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath('done.png'), fullPage: true });
 
   const claims = calls.filter((c) => c.body?.action === 'claim');
@@ -87,6 +100,7 @@ test('original claimant resumes an accepted gift after verifying the same email'
   });
   await page.goto(`/gift-claim#${token}`);
   await expect(page.locator('#gift-summary')).toContainText('already been accepted');
+  await expect(page.locator('#gift-about')).toBeHidden();
   await verify(page);
   await expect(page.locator('#page-title')).toHaveText('Your gift is accepted');
   await expect(page.locator('#claim-form')).toBeHidden();
@@ -180,4 +194,16 @@ test('a changed gift fragment reloads the matching preview', async ({ page }) =>
   const other = 'Zz'.repeat(21) + '-';
   await page.evaluate((next) => { location.hash = next; }, other);
   await expect.poll(() => calls.filter((c) => c.body?.action === 'preview').map((c) => c.body.token)).toContain(other);
+});
+
+test('a claim that needs support shows its message without the welcome or app links', async ({ page }) => {
+  const message = 'Your gift is accepted, but we need to finish setup by hand. Please contact support.';
+  await setup(page, { claimResponses: [{ success: true, data: { status: 'support', circle: 'cellar', term_months: 3, message } }] });
+  await page.goto(`/gift-claim#${token}`);
+  await verify(page);
+  await fillClaim(page);
+  await page.getByRole('button', { name: 'Accept my gift' }).click();
+  await expect(page.locator('#done-message')).toHaveText(message);
+  await expect(page.locator('#done-welcome')).toBeHidden();
+  await expect(page.getByRole('link', { name: /App Store/ })).toBeHidden();
 });

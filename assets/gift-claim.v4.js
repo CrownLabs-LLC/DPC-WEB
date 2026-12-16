@@ -132,6 +132,8 @@
 
   function show(ids) {
     SECTIONS.forEach(function (id) { $(id).hidden = ids.indexOf(id) === -1; });
+    /* The short "what DPC is" note sits with the preview of an unclaimed gift only. */
+    $('gift-about').hidden = !(mode === 'claim' && ids.indexOf('gift-preview') !== -1);
     $('retry-resume').hidden = true;
   }
 
@@ -246,13 +248,28 @@
   function showDone(result) {
     var heading = result.status === 'ready' ? 'Your gift membership is ready' : 'Your gift is accepted';
     $('page-title').textContent = heading;
+    /* Who it's from, in place of a line that repeats the heading. Only when
+       this visit loaded the gift preview; a resumed claim keeps the message. */
+    var giver = result.status === 'ready' && preview && preview.giverName ? preview.giverName : '';
+    $('done-gift').hidden = !giver;
+    $('done-giver').textContent = giver ? 'A gift from ' + giver : '';
+    $('done-gift-message').textContent = giver ? preview.personalMessage : '';
+    $('done-gift-message').hidden = !(giver && preview.personalMessage);
+    $('done-message').hidden = !!giver;
     $('done-message').textContent = result.message || (result.status === 'ready'
       ? 'Sign in to the DPC app with this email to see your Pours.'
       : 'We\'re finishing setup. Check back in a few minutes.');
     $('done-term').hidden = !(result.termEndsAt && result.status === 'ready');
     if (result.termEndsAt) $('done-term').textContent = 'Your ' + giftLabel(result.circle, result.termMonths) + ' runs through ' + pacificDate(result.termEndsAt) + '.';
     $('done-email').textContent = email;
-    $('done-sign-in').hidden = result.status === 'support';
+    /* What's included, the app and how Pours work: not while support has to step in. */
+    $('done-welcome').hidden = result.status === 'support';
+    /* Name the recipient's own Circle; an unknown value shows none. */
+    var circleKnown = CIRCLE_NAMES.hasOwnProperty(result.circle);
+    document.querySelectorAll('#done-circle [data-circle]').forEach(function (item) {
+      item.hidden = item.getAttribute('data-circle') !== result.circle;
+    });
+    $('done-circle').hidden = !circleKnown;
     $('check-again').hidden = result.status !== 'finishing';
     show(['claim-done']);
     status('');
