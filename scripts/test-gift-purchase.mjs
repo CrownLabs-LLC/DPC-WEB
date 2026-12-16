@@ -4,7 +4,7 @@ import vm from 'node:vm';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const [page, confirmation, script, vercelSource, sitemap, home, join] = await Promise.all([
-  read('gift.html'), read('gift-confirmation.html'), read('assets/gift.v2.js'), read('vercel.json'),
+  read('gift.html'), read('gift-confirmation.html'), read('assets/gift.v3.js'), read('vercel.json'),
   read('sitemap.xml'), read('index.html'), read('join.html'),
 ]);
 
@@ -50,9 +50,9 @@ for (const unticked of [false, undefined, 'true', 1]) {
 assert.match(page, /<input id="buyer-over-21" type="checkbox" required><span>I'm 21 or older\.<\/span>/,
   'the buyer confirms 21+ with the same words as the claim page');
 assert.ok(page.indexOf('id="buyer-over-21"') < page.indexOf('id="gift-submit"'), 'the age box comes before Continue');
-assert.match(page, /<script src="\/assets\/gift\.v2\.js" defer><\/script>/,
+assert.match(page, /<script src="\/assets\/gift\.v3\.js" defer><\/script>/,
   'the page loads the age-check script under a new name, so a cached copy of the old script cannot be used');
-assert.doesNotMatch(page, /gift\.v1\.js/, 'the page no longer loads the old gift script');
+assert.doesNotMatch(page, /gift\.v[12]\.js/, 'the page no longer loads the old gift script');
 assert.match(script, /!ageBox\.checked/, 'Continue stays disabled until the age box is ticked');
 assert.equal(requestBody.termMonths, 3);
 assert.equal(requestBody.personalMessage, null);
@@ -69,7 +69,7 @@ const priceBlock = /<table class="gift-prices">[\s\S]*?<\/table>/;
 const withoutBuyerPrices = (html) => html.replace(priceBlock, '').replace(/<span class="option-card__price">\$\d+ a month<\/span>/g, '');
 const visible = (html) => withoutBuyerPrices(html).replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ');
 const forbidden = /gift card|voucher|coupon|discount|stored value|cash value|worth|valued at|credit balance|drink credit|\$\s?\d|per[- ]Pour|reimburse|Schedule A/i;
-for (const [name, text] of [['gift.html', visible(page)], ['gift-confirmation.html', visible(confirmation)], ['gift.v2.js', script.replace(/\/\*[\s\S]*?\*\//g, '')]]) {
+for (const [name, text] of [['gift.html', visible(page)], ['gift-confirmation.html', visible(confirmation)], ['gift.v3.js', script.replace(/\/\*[\s\S]*?\*\//g, '')]]) {
   assert.doesNotMatch(text, forbidden, `${name} uses forbidden pricing or stored-value language`);
 }
 assert.match(page, /Whoever claims it first receives the membership/);
@@ -136,3 +136,18 @@ for (const [name, html] of [['sitemap.xml', sitemap], ['index.html', home], ['jo
   assert.doesNotMatch(html, /\/gift/, `${name} must not link the unlaunched gift page`);
 }
 console.log('PASS: gift pages are unlisted, uncached and framed by no one');
+
+// Suggested personal message: real, editable text, counted on load.
+{
+  const msg = "Cheers! I'm giving you a membership to Downtown Pour Collective. Enjoy your Pours around town, and save me a seat.";
+  const area = page.match(/<textarea id="personal-message"[^>]*>([^<]*)<\/textarea>/);
+  assert.ok(area, 'the personal message textarea is present');
+  assert.equal(area[1].replace(/&#39;/g, "'"), msg, 'the textarea is prefilled with the suggested message');
+  assert.ok(Array.from(msg).length <= 300, 'the suggestion fits the 300-character limit');
+  assert.match(page, new RegExp('<span id="message-count">' + Array.from(msg).length + '</span>'), 'the counter starts at the suggestion length');
+  assert.doesNotMatch(area[1], /placeholder/i);
+  assert.doesNotMatch(page, /id="personal-message"[^>]*placeholder/, 'prefilled text, not a placeholder');
+  assert.doesNotMatch(msg, /gift card|voucher|coupon|credit|worth|value|discount|\$|price|paid/i, 'the suggestion passes the language firewall');
+  assert.match(script, /updateMessageCount\(\);/, 'the counter is set on load as well as on input');
+  assert.doesNotMatch(page, /gift\.v[12]\.js/, 'the page loads the renamed script');
+}
