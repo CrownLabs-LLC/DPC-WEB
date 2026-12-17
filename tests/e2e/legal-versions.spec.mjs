@@ -36,16 +36,48 @@ test('Turnstile diagnostics retain the provider code and report recovery once', 
   const state = await setup(page, { turnstileScript: `window.turnstile={render:function(_,o){window.testWidget=o;return 'widget'},remove:function(){},reset:function(){}};` });
   await page.goto('/join');
   await expect.poll(() => page.evaluate(() => Boolean(window.testWidget))).toBe(true);
-  await page.evaluate(() => { window.testWidget['error-callback']('300030'); window.testWidget['error-callback']('300030'); });
+  // Retryable challenge errors reach the fallback only after the page's own retries run out.
+  await page.evaluate(() => { for (let i = 0; i < 3; i += 1) window.testWidget['error-callback']('300030'); });
   await expect.poll(() => state.trackPayloads.filter((p) => p.event === 'join_error').length).toBe(1);
   const failure = state.trackPayloads.find((p) => p.event === 'join_error');
   expect(failure.diagnostics).toMatchObject({ component: 'turnstile', stage: 'script_load', failure_kind: 'widget_error', provider_code: '300030', attempt: 1 });
+  await expect(page.locator('#turnstile-slot')).toContainText('didn’t go through on this browser');
   await page.locator('#turnstile-retry').click();
   await page.evaluate(() => { window.testWidget.callback('recovered-test-token'); window.testWidget.callback('recovered-test-token'); });
   await expect.poll(() => state.trackPayloads.filter((p) => p.event === 'join_recovery').length).toBe(2);
   const recovered = state.trackPayloads.find((p) => p.diagnostics?.outcome === 'recovered');
   expect(recovered.diagnostics).toMatchObject({ episode_id: failure.diagnostics.episode_id, stage: 'retry', attempt: 2 });
   expect(JSON.stringify(state.trackPayloads)).not.toContain('recovered-test-token');
+});
+
+test('Turnstile retries a challenge hiccup instead of ending the check', async ({ page }) => {
+  const state = await setup(page, { turnstileScript: `window.turnstile={render:function(_,o){window.testWidget=o;return 'widget'},remove:function(){window.testRemoved=true},reset:function(){window.testResets=(window.testResets||0)+1;setTimeout(function(){window.testWidget.callback('retried-token')},0)}};` });
+  await page.goto('/join');
+  await expect.poll(() => page.evaluate(() => Boolean(window.testWidget))).toBe(true);
+  expect(await page.evaluate(() => window.testWidget.retry)).toBe('never');
+  expect(await page.evaluate(() => window.testWidget['error-callback']('600010'))).toBe(true);
+  await expect(page.locator('#turnstile-retry')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => window.testResets || 0)).toBe(1);
+  await expect.poll(() => state.trackPayloads.filter((p) => p.diagnostics?.outcome === 'recovered').length).toBe(1);
+  const failures = state.trackPayloads.filter((p) => p.event === 'join_error');
+  expect(failures).toHaveLength(1);
+  expect(failures[0].diagnostics).toMatchObject({ component: 'turnstile', stage: 'script_load', failure_kind: 'widget_error', provider_code: '600010', attempt: 1 });
+  const recovered = state.trackPayloads.find((p) => p.diagnostics?.outcome === 'recovered');
+  expect(recovered.diagnostics).toMatchObject({ episode_id: failures[0].diagnostics.episode_id, stage: 'script_load', attempt: 1 });
+  await expect(page.locator('#turnstile-retry')).toHaveCount(0);
+  expect(await page.evaluate(() => Boolean(window.testRemoved))).toBe(false);
+  expect(JSON.stringify(state.trackPayloads)).not.toContain('retried-token');
+});
+
+test('Turnstile shows the fallback at once for an error that retrying cannot fix', async ({ page }) => {
+  const state = await setup(page, { turnstileScript: `window.turnstile={render:function(_,o){window.testWidget=o;return 'widget'},remove:function(){},reset:function(){window.testResets=(window.testResets||0)+1}};` });
+  await page.goto('/join');
+  await expect.poll(() => page.evaluate(() => Boolean(window.testWidget))).toBe(true);
+  await page.evaluate(() => window.testWidget['error-callback']('110200'));
+  await expect(page.locator('#turnstile-retry')).toBeVisible();
+  expect(await page.evaluate(() => window.testResets || 0)).toBe(0);
+  await expect.poll(() => state.trackPayloads.filter((p) => p.event === 'join_error').length).toBe(1);
+  expect(state.trackPayloads.find((p) => p.event === 'join_error').diagnostics).toMatchObject({ failure_kind: 'widget_error', provider_code: '110200' });
 });
 
 for (const initialDelivery of ['blocked', 'pending']) {
