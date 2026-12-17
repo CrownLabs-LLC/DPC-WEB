@@ -85,7 +85,7 @@ test('without JavaScript the pricing links and all FAQ answers remain usable', a
   await page.goto(baseURL);
   await expect(page.locator('#circles a[data-join-cta]')).toHaveCount(6);
   await page.locator('#faq summary').filter({ hasText: 'Can I pause my membership?' }).click();
-  await expect(page.getByText('Membership pause is not currently available.', { exact: false })).toBeVisible();
+  await expect(page.getByText('You can pause for up to 60 days in any 12 months', { exact: false })).toBeVisible();
   await page.getByRole('link', { name: 'Join annual: Cellar Circle', exact: true }).click();
   await expect(page).toHaveURL(/\/join\?circle=cellar&billing=annual$/);
   await context.close();
