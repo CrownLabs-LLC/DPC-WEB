@@ -109,6 +109,8 @@ assert.doesNotMatch(page, /gift-claim\.v[123]\.js/);
 // Same benefit wording before and after claim as the purchase page (Decision #64).
 assert.match(page, /you're a regular member with 5 Membership Pours each month/);
 assert.doesNotMatch(page, /up to (five|5)/i, 'the claim page never says "up to five"');
+assert.doesNotMatch(page, /independent (partner|restaurants|venues)/i, 'say locally-owned: "independent" reads as the local paper');
+assert.match(page, /Members visit locally-owned partner venues each month/);
 assert.match(page, /<p id="gift-about" class="note" hidden>Downtown Pour Collective is a local membership community/);
 assert.match(script, /\$\('gift-about'\)\.hidden = !\(mode === 'claim'/, 'the about note shows only with an unclaimed gift');
 assert.match(script, /\$\('done-welcome'\)\.hidden = result\.status === 'support'/, 'no welcome or app links when support must step in');
