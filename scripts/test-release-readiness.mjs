@@ -261,6 +261,7 @@ for (const [page, markup] of [
   ['events.html', await read('events.html')],
   ['terms.html', terms],
   ['privacy.html', privacy],
+  ['member-terms.html', await read('member-terms.html')],
   ['support.html', support],
   ['glass-pickup.html', await read('glass-pickup.html')],
   ['glass-comes-back.html', await read('glass-comes-back.html')],
@@ -345,6 +346,14 @@ assert.match(giftTerms, /<h1 class="lg-title">Gift Membership Purchase Terms<\/h
 assert.match(giftTerms, /<span>Version 1\.0<\/span><span>Effective December 17, 2026<\/span>/);
 assert.match(giftTerms, /<link rel="canonical" href="https:\/\/www\.downtownpourcollective\.com\/gift-terms">/);
 assert.match(terms, /<span class="lg-sub__n">3\.4<\/span> Gift Memberships/);
+// Member Terms: the version matches the member_terms pin, and Section 2.7 is the Introduction that Terms 11.1 replaces.
+const memberTerms = await readFile(new URL('../member-terms.html', import.meta.url), 'utf8');
+assert.match(memberTerms, /<h1 class="lg-title">Member Terms and Redemption Policy<\/h1>/);
+assert.match(memberTerms, /<span>Version 3\.0<\/span><span>Effective August 1, 2026<\/span>/);
+assert.match(memberTerms, /<link rel="canonical" href="https:\/\/www\.downtownpourcollective\.com\/member-terms">/);
+assert.match(memberTerms, /id="sec-2-7"><span class="lg-sub__n">2\.7<\/span> The Introduction/);
+assert.match(memberTerms, /id="sec-7"><span class="lg-sec__n">7<\/span><span class="lg-sec__t">Service and Safety/);
+assert.doesNotMatch(memberTerms, /First Month Promise|Welcome Kit[^.]*\$49|credit|stored-value balance/i);
 assert.doesNotMatch(terms, /First Month Promise/);
 assert.match(privacy, /Material changes will be communicated at least fourteen \(14\) days/);
 assert.doesNotMatch(privacy, /Effective Date: August 1, 2026/);

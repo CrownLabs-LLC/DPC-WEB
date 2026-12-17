@@ -106,8 +106,8 @@ for (const store of storeLinks) {
 assert.match(page, /<script src="\/assets\/gift-claim\.v5\.js" defer><\/script>/,
   'the page loads the claim script under a new name, so a cached copy of the old script cannot be used');
 assert.doesNotMatch(page, /gift-claim\.v[1234]\.js/);
-// Recipient checkbox wording per counsel (December 16, 2026): no automatic renewal terms; the Gift Terms are linked.
-assert.match(page, /Member Terms and Redemption Policy, and <a href="\/gift-terms" target="_blank" rel="noopener noreferrer">Gift Membership Purchase Terms<\/a>\./);
+// Recipient checkbox wording per counsel (December 16, 2026): no automatic renewal terms; every document is linked.
+assert.match(page, /I agree to the <a href="\/terms" target="_blank" rel="noopener noreferrer">Terms of Service<\/a>, <a href="\/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy<\/a>, <a href="\/member-terms" target="_blank" rel="noopener noreferrer">Member Terms and Redemption Policy<\/a>, and <a href="\/gift-terms" target="_blank" rel="noopener noreferrer">Gift Membership Purchase Terms<\/a>\./);
 assert.doesNotMatch(page, /automatic renewal terms/);
 // Same benefit wording before and after claim as the purchase page (Decision #64).
 assert.match(page, /you're a regular member with 5 Membership Pours each month/);
