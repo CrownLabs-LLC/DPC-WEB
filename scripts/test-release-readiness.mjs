@@ -221,6 +221,11 @@ assert.doesNotMatch(
 // checklist retains the Decision #37/#58 policy reconciliation before release.
 assert.match(home, /5 Membership Pours per membership month/);
 assert.doesNotMatch(home, /a sixth Pour|for you or a guest|pause by email/i);
+// Pause opened in the member app on December 13. The FAQ (page and JSON-LD)
+// must describe it, not say it is unavailable.
+assert.doesNotMatch(home, /Membership pause is not currently available/);
+assert.equal((home.match(/up to 60 days in any 12 months/g) ?? []).length, 2,
+  'pause FAQ answer must appear in both the page and the JSON-LD');
 assert.doesNotMatch(join, /Membership checkout opens August 1/);
 // Launch-day framing goes stale the moment the founding window closes, and the
 // roster is eight spots, not five. Guard both the page copy and the JSON-LD,
