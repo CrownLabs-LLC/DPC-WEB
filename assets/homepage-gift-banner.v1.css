@@ -1,0 +1,12 @@
+/* Homepage announcement: gift memberships (links to /gift). */
+.gift-banner { background: var(--gold, #c4a35a); color: var(--navy, #0d1b2a); }
+.gift-banner__link { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 18px; max-width: 1440px; min-height: 48px; margin: auto; padding: 10px 48px; color: inherit; font: 400 17px/1.35 var(--body, 'Barlow', system-ui, sans-serif); text-align: center; text-decoration: none; }
+.gift-banner__link strong { font-weight: 600; }
+.gift-banner__cta { display: inline-flex; align-items: center; gap: 6px; font: 700 15px/1.2 var(--support, 'Barlow Condensed', sans-serif); letter-spacing: 0.08em; text-transform: uppercase; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; white-space: nowrap; }
+.gift-banner__link:hover { background: var(--gold-hover, #d4b370); }
+.gift-banner__link:hover .gift-banner__cta { text-decoration-thickness: 3px; }
+.gift-banner__link:focus-visible { outline: 3px solid var(--navy, #0d1b2a); outline-offset: -6px; }
+@media (max-width: 760px) {
+  .gift-banner__link { padding: 10px 20px; font-size: 16px; }
+  .gift-banner__extra { display: none; }
+}
