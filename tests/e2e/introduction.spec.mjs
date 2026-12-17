@@ -6,7 +6,7 @@ async function setup(page,{member=false,lost=false,missing=false}={}) {
   await page.route(`${host}/**`,async route=>{
     const url=route.request().url(),body=route.request().postDataJSON();calls.push({url,body});
     let data;
-    if(url.endsWith('/get_introduction_preview'))data=missing?null:{inviterFirstName:'Nick',inviterLastName:'Host',termsRevision:'introduction-giving-2026-v1',marketingRevision:'introduction-marketing-2026-v1',privacyRevision:'4.10'};
+    if(url.endsWith('/get_introduction_preview'))data=missing?null:{inviterFirstName:'Nick',inviterLastName:'Host',termsRevision:'introduction-giving-2026-v1',marketingRevision:'introduction-marketing-2026-v1',privacyRevision:'4.11'};
     else if(url.endsWith('/request-introduction-code')||url.endsWith('/otp'))data={status:'accepted'};
     else if(url.endsWith('/verify-introduction-code'))data={accessToken:'synthetic-session',email:'guest@example.test',expiresAt:9999999999};
     else if(url.endsWith('/verify'))data={access_token:'synthetic-session',user:{email:member?'member@example.test':'guest@example.test'}};

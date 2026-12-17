@@ -38,8 +38,8 @@ const RPC_NAME = 'current_checkout_legal_versions';
 const RPC_TIMEOUT_MS = 4000;
 const TUPLE_KEYS = ['tos', 'privacy', 'memberTerms', 'autoRenewalTerms'];
 // Match the canonical documents before recording any new checkout acceptance.
-const PUBLISHED_PRIVACY_VERSION = '4.10';
-const PUBLISHED_TOS_VERSION = '3.1';
+const PUBLISHED_PRIVACY_VERSION = '4.11';
+const PUBLISHED_TOS_VERSION = '3.2';
 
 // s-maxage is load-bearing: Vercel caches a Function response only when
 // Cache-Control carries s-maxage. A bare max-age would still look like a cache
