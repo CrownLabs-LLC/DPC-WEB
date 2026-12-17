@@ -29,8 +29,8 @@
   };
   /* The Terms and Privacy versions /terms and /privacy publish. Keep in step
      with api/legal-versions.js (scripts/test-gift-claim.mjs checks this). */
-  var PUBLISHED_TOS_VERSION = '3.1';
-  var PUBLISHED_PRIVACY_VERSION = '4.10';
+  var PUBLISHED_TOS_VERSION = '3.2';
+  var PUBLISHED_PRIVACY_VERSION = '4.11';
   var TOKEN = /^[A-Za-z0-9_-]{43}$/;
   var VERSION = /^[A-Za-z0-9._-]{1,64}$/;
   var CIRCLE_NAMES = { tap: 'Tap Circle', cellar: 'Cellar Circle', reserve: 'Reserve Circle' };

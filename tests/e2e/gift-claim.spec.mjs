@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 const host = 'https://hohbsqkmrlhkstojfdgx.supabase.co';
 const token = 'Gq'.repeat(21) + '_';
-const legal = { tos: '3.1', privacy: '4.10', member_terms: 'member-terms-v1', auto_renewal: 'auto-renewal-v1' };
+const legal = { tos: '3.2', privacy: '4.11', member_terms: 'member-terms-v1', auto_renewal: 'auto-renewal-v1' };
 const ready = { success: true, data: { status: 'ready', circle: 'cellar', term_months: 3, term_ends_at: '2027-03-04T20:00:00.000Z',
   message: 'Your gift membership is ready. Sign in to the DPC app with this email to see your Pours.' } };
 

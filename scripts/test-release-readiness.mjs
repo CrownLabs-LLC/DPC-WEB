@@ -336,10 +336,16 @@ assert.match(privacy, /href="\/terms#redemption-mechanics"/,
 assert.match(terms, /The following beverage eligibility rules apply beginning September 22, 2026 at 12:00 AM Pacific Time\./,
   'the reviewed beverage clause must preserve the full-day business start');
 assert.doesNotMatch(terms, /Welcome Kit and Activation Fee|fourteen \(14\) calendar days|\[INSERT IN APP ROADMAP FOR CANCELLATION\]|Founding Annual memberships/);
-assert.match(terms, /Version 3\.1/);
+assert.match(terms, /Version 3\.2/);
 assert.match(terms, /id="sec-11-1"/);
-assert.match(privacy, /Version 4\.10/);
-assert.match(privacy, /Last Updated: November 19, 2026/);
+assert.match(privacy, /Version 4\.11/);
+assert.match(privacy, /Last Updated: December 17, 2026/);
+const giftTerms = await readFile(new URL('../gift-terms.html', import.meta.url), 'utf8');
+assert.match(giftTerms, /<h1 class="lg-title">Gift Membership Purchase Terms<\/h1>/);
+assert.match(giftTerms, /<span>Version 1\.0<\/span><span>Effective December 17, 2026<\/span>/);
+assert.match(giftTerms, /<link rel="canonical" href="https:\/\/www\.downtownpourcollective\.com\/gift-terms">/);
+assert.match(terms, /<span class="lg-sub__n">3\.4<\/span> Gift Memberships/);
+assert.doesNotMatch(terms, /First Month Promise/);
 assert.match(privacy, /Material changes will be communicated at least fourteen \(14\) days/);
 assert.doesNotMatch(privacy, /Effective Date: August 1, 2026/);
 assert.match(privacy, /This sharing is limited to data collected through the Site/);

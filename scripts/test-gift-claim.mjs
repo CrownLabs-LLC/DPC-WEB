@@ -4,7 +4,7 @@ import vm from 'node:vm';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const [page, script, vercelSource, sitemap, home, join, legalApi] = await Promise.all([
-  read('gift-claim.html'), read('assets/gift-claim.v4.js'), read('vercel.json'),
+  read('gift-claim.html'), read('assets/gift-claim.v5.js'), read('vercel.json'),
   read('sitemap.xml'), read('index.html'), read('join.html'), read('api/legal-versions.js'),
 ]);
 
@@ -38,7 +38,7 @@ for (const hash of ['', '#', `#${token}x`, `#${'A'.repeat(42)}=`, `#invite=${tok
 console.log('PASS: the claim token is read from the fragment only in the gift token shape');
 
 // ─── Preview ────────────────────────────────────────────────────────────────
-const legal = { tos: '3.1', privacy: '4.10', member_terms: 'mt-1', auto_renewal: 'ar-1' };
+const legal = { tos: '3.2', privacy: '4.11', member_terms: 'mt-1', auto_renewal: 'ar-1' };
 const unclaimed = { success: true, data: { state: 'paid_unclaimed', circle: 'cellar', term_months: 3,
   giver_name: ' Pat ', personal_message: ' Cheers! ', legal_versions: legal } };
 assert.deepEqual(plain(claim.readPreview(unclaimed)), { state: 'paid_unclaimed', circle: 'cellar', termMonths: 3,
@@ -55,8 +55,8 @@ for (const body of [null, {}, { success: false, error: { code: 'GIFT_CLAIM_NOT_E
   assert.equal(claim.readPreview(body), null, `must fail closed for ${JSON.stringify(body)}`);
 }
 assert.equal(claim.legalMatchesPublished(legal), true);
-assert.equal(claim.legalMatchesPublished({ ...legal, tos: '3.2' }), false, 'an unpublished Terms version is never accepted');
-assert.equal(claim.legalMatchesPublished({ ...legal, privacy: '4.11' }), false, 'an unpublished Privacy version is never accepted');
+assert.equal(claim.legalMatchesPublished({ ...legal, tos: '3.1' }), false, 'a superseded Terms version is never accepted');
+assert.equal(claim.legalMatchesPublished({ ...legal, privacy: '4.10' }), false, 'a superseded Privacy version is never accepted');
 assert.equal(claim.PUBLISHED_TOS_VERSION, /PUBLISHED_TOS_VERSION = '([^']+)'/.exec(legalApi)[1],
   'gift claim pins the same Terms version as api/legal-versions.js');
 assert.equal(claim.PUBLISHED_PRIVACY_VERSION, /PUBLISHED_PRIVACY_VERSION = '([^']+)'/.exec(legalApi)[1],
@@ -103,9 +103,12 @@ assert.equal(storeLinks.length, 2, 'one App Store and one Google Play link');
 for (const store of storeLinks) {
   assert.match(store, /rel="noopener noreferrer"/, 'store links never carry a referrer from the private claim page');
 }
-assert.match(page, /<script src="\/assets\/gift-claim\.v4\.js" defer><\/script>/,
+assert.match(page, /<script src="\/assets\/gift-claim\.v5\.js" defer><\/script>/,
   'the page loads the claim script under a new name, so a cached copy of the old script cannot be used');
-assert.doesNotMatch(page, /gift-claim\.v[123]\.js/);
+assert.doesNotMatch(page, /gift-claim\.v[1234]\.js/);
+// Recipient checkbox wording per counsel (December 16, 2026): no automatic renewal terms; the Gift Terms are linked.
+assert.match(page, /Member Terms and Redemption Policy, and <a href="\/gift-terms" target="_blank" rel="noopener noreferrer">Gift Membership Purchase Terms<\/a>\./);
+assert.doesNotMatch(page, /automatic renewal terms/);
 // Same benefit wording before and after claim as the purchase page (Decision #64).
 assert.match(page, /you're a regular member with 5 Membership Pours each month/);
 assert.doesNotMatch(page, /up to (five|5)/i, 'the claim page never says "up to five"');
@@ -130,7 +133,7 @@ assert.match(page, /<svg class="brand__logo"/, 'the claim page carries the DPC l
 assert.doesNotMatch(page, /style="/, 'no inline styles, which the page CSP refuses');
 assert.doesNotMatch(script, /innerHTML|insertAdjacentHTML/, 'buyer-supplied text is rendered as text only');
 const forbidden = /gift card|voucher|coupon|discount|stored value|cash value|worth|valued at|credit balance|drink credit|\$\s?\d|per[- ]Pour|reimburse|Schedule A|price/i;
-for (const [name, text] of [['gift-claim.html', visible(page)], ['gift-claim.v4.js', script.replace(/\/\*[\s\S]*?\*\//g, '')]]) {
+for (const [name, text] of [['gift-claim.html', visible(page)], ['gift-claim.v5.js', script.replace(/\/\*[\s\S]*?\*\//g, '')]]) {
   assert.doesNotMatch(text, forbidden, `${name} uses forbidden pricing or stored-value language`);
 }
 console.log('PASS: gift claim page keeps to Decision #20 member-facing language');
