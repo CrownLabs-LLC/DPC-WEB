@@ -123,22 +123,33 @@ assert.doesNotMatch(confirmation, /We're emailing you/);
 console.log('PASS: gift pages keep to Decision #20 member-facing language');
 
 const vercel = JSON.parse(vercelSource);
+// /gift went public on Dec 17 2026 (homepage banner, then search). The
+// purchase page is indexable at its clean URL; /gift.html stays a noindexed
+// duplicate and the confirmation page stays private.
 for (const source of ['/gift', '/gift.html', '/gift-confirmation', '/gift-confirmation.html']) {
   const entry = vercel.headers.find((h) => h.source === source);
   assert(entry, `${source} needs security headers`);
   const header = (key) => entry.headers.find((h) => h.key === key)?.value;
   assert.equal(header('Cache-Control'), 'no-store');
-  assert.equal(header('X-Robots-Tag'), 'noindex, nofollow, noarchive');
+  if (source === '/gift') assert.equal(header('X-Robots-Tag'), undefined, '/gift must be indexable');
+  else assert.equal(header('X-Robots-Tag'), 'noindex, nofollow, noarchive');
   assert.match(header('Content-Security-Policy'), /frame-ancestors 'none'/);
 }
-for (const html of [page, confirmation]) assert.match(html, /noindex,nofollow,noarchive/);
-for (const [name, html] of [['sitemap.xml', sitemap], ['join.html', join]]) {
-  assert.doesNotMatch(html, /\/gift/, `${name} must not link the gift page`);
+assert.doesNotMatch(page, /noindex/, 'gift.html must be indexable');
+assert.match(page, /<link rel="canonical" href="https:\/\/www\.downtownpourcollective\.com\/gift">/);
+assert.match(page, /<meta name="description" content="[^"]+">/);
+assert.match(page, /<meta property="og:url" content="https:\/\/www\.downtownpourcollective\.com\/gift">/);
+for (const meta of page.match(/<meta (?:name|property)="(?:description|og:[a-z:]+|twitter:[a-z]+)" content="[^"]*">/g)) {
+  assert.doesNotMatch(meta, /gift card|voucher|coupon|discount|credit|worth|value|\$\d/i, `share metadata breaks the language firewall: ${meta}`);
 }
+assert.match(confirmation, /noindex,nofollow,noarchive/);
+assert.deepEqual(sitemap.match(/<loc>[^<]*\/gift[^<]*<\/loc>/g), ['<loc>https://www.downtownpourcollective.com/gift</loc>'],
+  'sitemap lists /gift and no other gift page');
+assert.doesNotMatch(join, /\/gift/, 'join.html must not link the gift page');
 // Gifts launched Dec 2026: the homepage announcement banner is the one link in,
 // because the newsletter sends readers to the homepage. Nothing else there.
 assert.deepEqual(home.match(/\/gift[\w.#?-]*/g), ['/gift'], 'index.html links /gift only from the announcement banner');
-console.log('PASS: gift pages are unlisted, uncached and framed by no one');
+console.log('PASS: /gift is discoverable; confirmation stays unlisted; all uncached and unframed');
 
 // Suggested personal message: real, editable text, counted on load.
 {
