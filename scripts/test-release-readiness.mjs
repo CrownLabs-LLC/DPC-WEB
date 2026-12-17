@@ -55,6 +55,16 @@ for (const [page, markup] of [
 }
 
 assert.match(home, /Join The Collective/);
+// Newsletter readers land on the homepage: the gift announcement banner must
+// sit above the header and link to /gift, in member-facing gift language only.
+const giftBanner = home.match(/<aside class="gift-banner"[\s\S]*?<\/aside>/)?.[0];
+assert.ok(giftBanner, 'homepage is missing the gift membership banner');
+assert.ok(home.indexOf(giftBanner) < home.indexOf('<header class="site-header"'),
+  'gift banner must sit above the site header');
+assert.match(giftBanner, /<a class="gift-banner__link" href="\/gift">/);
+assert.match(giftBanner, /Gift memberships/);
+assert.doesNotMatch(giftBanner, /gift card|voucher|coupon|discount|credit|worth|value|\$\d/i,
+  'gift banner uses gift-card or pricing language');
 // Brandi retired the availability strip; guard its markup and styles together.
 assert.doesNotMatch(home, /hero__strip/,
   'homepage must not restore the retired membership availability strip');

@@ -132,9 +132,12 @@ for (const source of ['/gift', '/gift.html', '/gift-confirmation', '/gift-confir
   assert.match(header('Content-Security-Policy'), /frame-ancestors 'none'/);
 }
 for (const html of [page, confirmation]) assert.match(html, /noindex,nofollow,noarchive/);
-for (const [name, html] of [['sitemap.xml', sitemap], ['index.html', home], ['join.html', join]]) {
-  assert.doesNotMatch(html, /\/gift/, `${name} must not link the unlaunched gift page`);
+for (const [name, html] of [['sitemap.xml', sitemap], ['join.html', join]]) {
+  assert.doesNotMatch(html, /\/gift/, `${name} must not link the gift page`);
 }
+// Gifts launched Dec 2026: the homepage announcement banner is the one link in,
+// because the newsletter sends readers to the homepage. Nothing else there.
+assert.deepEqual(home.match(/\/gift[\w.#?-]*/g), ['/gift'], 'index.html links /gift only from the announcement banner');
 console.log('PASS: gift pages are unlisted, uncached and framed by no one');
 
 // Suggested personal message: real, editable text, counted on load.
