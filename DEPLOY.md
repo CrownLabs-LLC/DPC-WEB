@@ -573,7 +573,7 @@ For each row, check with Nick (or the Resend dashboard) whether the "New
 website lead" email arrived. If it did not, forward the details to Nick by
 hand. Either way, then run `select public.mark_curious_lead_notified('<id>');`.
 
-**Retention and deletion requests.** The Privacy Policy (§10, from Dec 31, 2026)
+**Retention and deletion requests.** The Privacy Policy (§10, once the policy update takes effect)
 promises entries are deleted after 24 months, or sooner on request. Each entry
 exists in two places, and both need the same treatment:
 
