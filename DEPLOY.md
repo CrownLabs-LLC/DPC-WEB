@@ -222,7 +222,11 @@ send an alert email.
 The checkout canary only fetches the production join page, sends an `OPTIONS`
 request, and sends malformed JSON that must be rejected with `INVALID_REQUEST`.
 It never sends a valid challenge or member details and cannot create a checkout
-intent or Stripe Checkout Session.
+intent or Stripe Checkout Session. Each probe has 3 seconds to answer; a probe
+that times out or cannot connect is tried once more right away, so a single
+slow answer does not raise "Checkout canary could not complete". Both tries are
+kept in the run's probe evidence with their attempt number. A wrong HTTP answer
+is never retried.
 
 Alerts are throttled **per incident**: the set of alertable problems is
 fingerprinted. The same SEV-1 fingerprint stays quiet for 6 hours; an active

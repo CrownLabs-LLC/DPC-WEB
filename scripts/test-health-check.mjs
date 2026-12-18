@@ -148,10 +148,14 @@ function mockFetch({
   stalledHandoffCount = 1,
   fallbackHandoff = false,
   canaryDelayMs = 0,
+  // Delay only the first N circle-checkout calls by 3100ms (one-off slow
+  // answers, as seen in production), leaving later calls fast.
+  slowCheckoutCalls = 0,
   sentryInProgressDelayMs = 0,
   failSentryInProgress = false,
   failSentryFinish = false,
 } = {}, sentEmails, stats) {
+  let checkoutCalls = 0;
   return async (url, opts) => {
     const u = String(url);
     if (u === SENTRY_CRON_URL) {
@@ -189,6 +193,8 @@ function mockFetch({
       return new Response(JSON.stringify(body), { status: legalVersionsStatus, headers: { 'content-type': 'application/json' } });
     }
     if (u.includes('/functions/v1/circle-checkout')) {
+      stats.checkoutCalls = (stats.checkoutCalls || 0) + 1;
+      if (++checkoutCalls <= slowCheckoutCalls) await new Promise((resolve) => setTimeout(resolve, 3100));
       if (canaryDelayMs) await new Promise((resolve) => setTimeout(resolve, canaryDelayMs));
       const headers = { 'sb-request-id': 'a0000000-0000-4000-8000-000000000001', 'x-deno-execution-id': 'b0000000-0000-4000-8000-000000000001' };
       if (opts?.method === 'OPTIONS') return new Response(null, { status: optionsStatus, headers: { ...headers, 'access-control-allow-methods': 'POST, OPTIONS' } });
@@ -505,7 +511,10 @@ let brokenJoinFingerprint = null;
 {
   const { out, stats } = await run({ canaryDelayMs: 3100 });
   const probes = insertsFrom(stats, 'health-check-observation')[0]?.detail?.probe_diagnostics;
-  check('probe timeouts persist one timing record per probe', probes?.length === 4 && probes.every((p) => p.failure_kind === 'timeout' && p.elapsed_ms >= 2900), probes);
+  // Legal versions is probed once; each checkout canary probe is tried twice.
+  check('probe timeouts persist one timing record per try', probes?.length === 7 && probes.every((p) => p.failure_kind === 'timeout' && p.elapsed_ms >= 2900), probes);
+  check('a canary that stays down is retried exactly once per probe',
+    probes?.filter((p) => p.attempt === 2).length === 3 && probes.filter((p) => p.attempt === 1).length === 3, probes);
   check('probe timeouts never invent response status or request identity', probes.every((p) => p.http_status === undefined && p.request_id === undefined && p.provider_request_id === undefined), probes);
   check('timed-out contract check is unknown rather than broken', out.body.observations.some((o) => o.key === 'checkout-canary:validation' && o.state === 'unknown'), out.body.observations);
 }
@@ -1530,6 +1539,40 @@ for (const [label, value] of [
   check('combined failure still starts the terminal Sentry check-in',
     stats.sentryCheckIns.some((body) => body.status === 'ok'),
     stats.sentryCheckIns);
+}
+
+// One-off slow checkout answer: the invalid-request probe misses its first 3s
+// window but answers on the immediate retry. That is not an outage, so the run
+// stays healthy and sends nothing, while the evidence keeps both tries.
+{
+  const { out, sentEmails, stats, elapsed } = await run({ slowCheckoutCalls: 1 });
+  const probes = insertsFrom(stats, 'health-check-observation')[0]?.detail?.probe_diagnostics || [];
+  check('one slow checkout answer is retried and stays healthy', out.body.ok === true, out.body);
+  check('one slow checkout answer sends no alert', sentEmails.length === 0, sentEmails);
+  check('one slow checkout answer leaves the canary reachable',
+    out.body.observations.some((o) => o.key === 'checkout-canary:unreachable' && o.state === 'healthy'), out.body.observations);
+  check('retry evidence keeps the timed-out first try and the answered second try',
+    probes.some((p) => p.attempt === 1 && p.failure_kind === 'timeout') &&
+      probes.some((p) => p.attempt === 2 && p.http_status !== undefined && p.failure_kind === undefined),
+    probes);
+  check('only the timed-out probe is retried', stats.checkoutCalls === 3, stats.checkoutCalls);
+  check('one retry stays inside the gather budget', elapsed < 6500, `took ${elapsed}ms`);
+}
+
+// Both tries time out: the canary still reports unreachable and alerts.
+{
+  const { out, sentEmails } = await run({ slowCheckoutCalls: 4 });
+  check('checkout that misses both tries is still unreachable',
+    out.body.observations.some((o) => o.key === 'checkout-canary:unreachable' && o.state === 'unknown'), out.body.observations);
+  check('checkout that misses both tries still alerts', out.body.alerted === true && sentEmails.length === 1, out.body);
+}
+
+// A wrong HTTP answer is judged as-is and never retried.
+{
+  const { out, stats } = await run({ invalidStatus: 500 });
+  check('wrong HTTP answer is not retried', stats.checkoutCalls === 2, stats.checkoutCalls);
+  check('wrong HTTP answer still flags availability',
+    out.body.observations.some((o) => o.key === 'checkout-canary:availability' && o.state === 'unhealthy'), out.body.observations);
 }
 
 process.exit(failures ? 1 : 0);
