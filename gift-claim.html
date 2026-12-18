@@ -5,22 +5,28 @@
 <meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
 <title>Your gift membership | Downtown Pour Collective</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/pour-partner-invitation.v1.css">
-<link rel="stylesheet" href="/assets/gift.v1.css">
-<link rel="stylesheet" href="/assets/gift-claim.v1.css">
-<script src="/assets/gift-claim.v1.js" defer></script>
+<link rel="stylesheet" href="/assets/glass-fonts.v1.css">
+<link rel="stylesheet" href="/assets/gift-brand.v3.css">
+<script src="/assets/gift-claim.v5.js" defer></script>
 </head>
 <body>
-<header id="site-header"><a href="/">Downtown Pour Collective</a></header>
-<main>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header"><div class="site-header__inner">
+<a class="brand" href="/" aria-label="Downtown Pour Collective home"><svg class="brand__logo" viewBox="200 66 283 345" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" width="283" height="345"><defs><clipPath id="gift-glass-clip"><path d="M -23,-62 L 23,-62 L 30,50 L -30,50 Z"/></clipPath></defs><g transform="translate(326,184) rotate(38)"><path d="M -30,-72 L 30,-72 L 38,58 L -38,58 Z" fill="#C4A35A"/><path d="M -23,-62 L 23,-62 L 30,50 L -30,50 Z" fill="#0D1B2A"/><g clip-path="url(#gift-glass-clip)"><path d="M -28.8,30.5 L 26.1,-12.4 L 30,50 L -30,50 Z" fill="#1E3A5A"/><line x1="-32" y1="30.5" x2="30" y2="-14" stroke="#C4A35A" stroke-width="1.8" stroke-linecap="round" opacity="0.75"/><circle cx="12" cy="28" r="3.2" fill="#C4A35A" opacity="0.22"/><circle cx="-2" cy="38" r="2.2" fill="#C4A35A" opacity="0.18"/><circle cx="20" cy="14" r="2" fill="#C4A35A" opacity="0.16"/><circle cx="4" cy="18" r="1.6" fill="#C4A35A" opacity="0.14"/></g><rect x="-32" y="-77" width="64" height="9" rx="3" fill="#C4A35A"/><rect x="-42" y="56" width="84" height="10" rx="3" fill="#C4A35A"/></g><path d="M 356,108 C 386,88 420,82 444,98 C 460,110 452,134 428,128" fill="none" stroke="#C4A35A" stroke-width="6" stroke-linecap="round"/><path d="M 358,116 C 382,100 410,96 430,108 C 442,116 436,132 418,126" fill="none" stroke="#C4A35A" stroke-width="3.2" stroke-linecap="round" opacity="0.5"/><circle cx="446" cy="96" r="7" fill="#C4A35A"/><circle cx="462" cy="108" r="5" fill="#C4A35A" opacity="0.8"/><circle cx="454" cy="82" r="3.5" fill="#C4A35A" opacity="0.6"/><circle cx="470" cy="94" r="2.8" fill="#C4A35A" opacity="0.45"/><circle cx="462" cy="76" r="2" fill="#C4A35A" opacity="0.35"/><circle cx="400" cy="78" r="3" fill="#C4A35A" opacity="0.5"/><circle cx="416" cy="72" r="2" fill="#C4A35A" opacity="0.35"/><line x1="210" y1="288" x2="470" y2="288" stroke="#C4A35A" stroke-width="0.45" opacity="0.32"/><text x="340" y="306" text-anchor="middle" class="lockup-cap">DOWNTOWN</text><text x="340" y="354" text-anchor="middle" class="lockup-pour">POUR</text><text x="340" y="374" text-anchor="middle" class="lockup-cap">COLLECTIVE</text><line x1="210" y1="383" x2="470" y2="383" stroke="#C4A35A" stroke-width="0.45" opacity="0.32"/><text x="340" y="400" text-anchor="middle" class="lockup-place">LIVERMORE &#183; TRI-VALLEY</text></svg></a>
+<a class="site-header__link" href="/">About DPC</a>
+</div></header>
+<main id="main" class="gift-dark">
+<div class="gift-banner"><img src="/assets/homepage/kickoff-toast.webp" alt="" width="1000" height="667" fetchpriority="high"></div>
+<div class="gift-flow">
 <h1 id="page-title" tabindex="-1">Your gift membership</h1>
 <div id="status" role="status" aria-live="polite">Loading your gift…</div>
 <p id="gift-unavailable" hidden>Gift memberships aren't available yet. Please check back soon.</p>
 <section id="gift-preview" hidden>
 <p id="gift-summary"></p>
 <blockquote id="gift-message" hidden></blockquote>
-<p class="note">Your membership includes up to five Pours each month at partner venues in your Circle. It starts when you accept it.</p>
+<p class="note">Your gift is a set length of membership that starts when you accept it. While it lasts, you're a regular member with 5 Membership Pours each month at partner venues in your Circle.</p>
 </section>
+<p id="gift-about" class="note" hidden>Downtown Pour Collective is a local membership community in downtown Livermore. Members visit locally-owned partner venues each month, use their Pours in the DPC app, and get to know the people and places that make downtown feel like home.</p>
 <form id="identity-form" hidden novalidate>
 <label for="email">Your email</label>
 <input id="email" type="email" autocomplete="email" maxlength="254" required>
@@ -44,19 +50,65 @@
 <input id="last-name" type="text" autocomplete="family-name" maxlength="100" required>
 <p class="note">Venues check your photo ID when you use a Pour, so your name needs to match it.</p>
 <label class="choice"><input id="over-21" type="checkbox" required><span>I'm 21 or older.</span></label>
-<label class="choice"><input id="legal" type="checkbox" required><span>I agree to the <a href="/terms" target="_blank" rel="noopener noreferrer">Terms of Service</a>, <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>, Member Terms &amp; Redemption Policy, and automatic renewal terms.</span></label>
+<label class="choice"><input id="legal" type="checkbox" required><span>I agree to the <a href="/terms" target="_blank" rel="noopener noreferrer">Terms of Service</a>, <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>, <a href="/member-terms" target="_blank" rel="noopener noreferrer">Member Terms and Redemption Policy</a>, and <a href="/gift-terms" target="_blank" rel="noopener noreferrer">Gift Membership Purchase Terms</a>.</span></label>
 <p class="note">Your gift membership ends on its own when the gift is over. It only continues if you choose to continue it.</p>
 <button id="claim-submit" class="button" type="submit">Accept my gift</button>
 </form>
 <button id="retry-resume" class="secondary" type="button" hidden>Try again</button>
 <section id="claim-done" hidden>
+<div id="done-gift" hidden><p id="done-giver"></p><blockquote id="done-gift-message" hidden></blockquote></div>
 <p id="done-message"></p>
 <p id="done-term" class="note" hidden></p>
-<a id="open-app" class="button" href="/app">Get the DPC app</a>
+<div id="done-welcome">
+<div id="done-circle" class="done-circle" hidden>
+<div class="done-circle__item" data-circle="tap" hidden><span class="circle-beverages" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><use href="#beer"></use></svg></span><p><span class="done-circle__name">Tap Circle</span><span class="done-circle__desc">Eligible standard beer: draft, bottle, or can</span></p></div>
+<div class="done-circle__item" data-circle="cellar" hidden><span class="circle-beverages" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><use href="#beer"></use></svg><svg viewBox="0 0 24 24" focusable="false"><use href="#wine"></use></svg></span><p><span class="done-circle__name">Cellar Circle</span><span class="done-circle__desc">An eligible standard glass of wine or beer</span></p></div>
+<div class="done-circle__item" data-circle="reserve" hidden><span class="circle-beverages" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><use href="#beer"></use></svg><svg viewBox="0 0 24 24" focusable="false"><use href="#wine"></use></svg><svg viewBox="0 0 24 24" focusable="false"><use href="#cocktail"></use></svg></span><p><span class="done-circle__name">Reserve Circle</span><span class="done-circle__desc">An eligible standard cocktail, spirit pour, glass of wine, or beer</span></p></div>
+</div>
+<h2 id="get-app-heading">Get the DPC app.</h2>
+<div class="store-links" role="group" aria-labelledby="get-app-heading">
+<a class="store-link" href="https://apps.apple.com/us/app/downtown-pour-collective/id6785630399" rel="noopener noreferrer"><span class="store-link__device">iPhone</span><span class="store-link__name">Download on the App Store</span></a>
+<a class="store-link" href="https://play.google.com/store/apps/details?id=com.brandilu.dpc" rel="noopener noreferrer"><span class="store-link__device">Android</span><span class="store-link__name">Get it on Google Play</span></a>
+</div>
 <p id="done-sign-in" class="note">Sign in to the app with <strong id="done-email"></strong>. Choose Email me a code, then enter the six-digit code from your email.</p>
+<figure class="gift-figure"><img src="/assets/homepage/kickoff-clink.webp" alt="Guests sharing a toast at DPC’s kickoff gathering at Demitri’s Taverna" width="1000" height="667" loading="lazy"><figcaption>A few introductions. A shared table. Kickoff night at Demitri’s Taverna.</figcaption></figure>
+<h2>What your gift includes.</h2>
+<dl class="welcome-facts">
+<div><dt>5 Membership Pours each month</dt><dd>At partner venues in downtown Livermore, one at each of your five monthly venues.</dd></div>
+<div><dt>New places, familiar faces</dt><dd>Your venues are assigned each month. You’ll find them in the app, ready for your next visit.</dd></div>
+<div><dt>The Coaster Passport</dt><dd>Collectible coasters illustrated by Livermore artist Annette Frei, each one capturing a piece of Livermore. Three new coasters come out each month, and you collect them as you redeem your Pours.</dd></div>
+<div><dt>A set length of membership</dt><dd>It started when you accepted your gift and ends on its own when the gift is over.</dd></div>
+</dl>
+<h2>How a Pour works.</h2>
+<div class="pour-how">
+<div>
+<ol class="pour-steps">
+<li>Open the DPC app and pick one of your assigned venues.</li>
+<li>When you’re ready to order, confirm your Pour in the app.</li>
+<li>Show staff the live screen and your photo ID, then enjoy your visit.</li>
+</ol>
+<p class="pour-window">Sunday through Thursday, redeem any time the venue is open. On Friday and Saturday, redeem before 4:00 PM.</p>
+<p class="note">Check the app for each venue’s Pour hours and what your Circle includes there.</p>
+</div>
+<figure class="app-screen"><img src="/assets/homepage/app/live-confirmation.png" alt="Example DPC confirmation showing a sample member, venue, eligible drink and countdown" width="1320" height="2868" loading="lazy" decoding="async"><figcaption>Example only, with sample details.</figcaption></figure>
+</div>
+<div id="done-next" class="done-next">
+<h2>What’s next.</h2>
+<p>Watch your inbox. Nick, our founder, will send you a welcome email with an invite to our next weekly gathering, where you can meet other members.</p>
+</div>
+</div>
 <button id="check-again" class="secondary" type="button" hidden>Check again</button>
 </section>
+</div>
 </main>
-<footer><a href="/privacy">Privacy policy</a> · <a href="/support">Need help?</a><br><a href="/privacy-choices">Do Not Sell or Share My Personal Information</a></footer>
+<footer class="site-footer"><div class="site-footer__inner">
+<p>Downtown Pour Collective is a community of Table &amp; Town LLC. Livermore, California.</p>
+<nav aria-label="Legal and help"><a href="/privacy">Privacy policy</a><a href="/support">Need help?</a><a href="/privacy-choices">Do Not Sell or Share My Personal Information</a></nav>
+</div></footer>
+<svg class="visually-hidden" aria-hidden="true" focusable="false"><!-- Lucide Beer, Wine and Martini, v1.23.0. ISC license: /assets/beverage-icons-LICENSE.txt -->
+<symbol id="beer" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M17 11h1a3 3 0 0 1 0 6h-1"/><path d="M9 12v6M13 12v6"/><path d="M14 7.5c-1 0-1.44.5-3 .5s-2-.5-3-.5-1.72.5-2.5.5a2.5 2.5 0 0 1 0-5c.78 0 1.57.5 2.5.5S9.44 2 11 2s2 1.5 3 1.5 1.72-.5 2.5-.5a2.5 2.5 0 0 1 0 5c-.78 0-1.5-.5-2.5-.5Z"/><path d="M5 8v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8"/></symbol>
+<symbol id="wine" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 22h8M7 10h10M12 15v7"/><path d="M12 15a5 5 0 0 0 5-5c0-2-.5-4-2-8H9c-1.5 4-2 6-2 8a5 5 0 0 0 5 5Z"/></symbol>
+<symbol id="cocktail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12 4.207 4.207A.707.707 0 0 1 4.707 3h14.586a.707.707 0 0 1 .5 1.207z"/><path d="M12 12v10M7 22h10"/></symbol>
+</svg>
 </body>
 </html>

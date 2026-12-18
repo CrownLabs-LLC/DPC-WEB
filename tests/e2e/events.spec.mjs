@@ -11,6 +11,8 @@ test.beforeEach(async ({ context, page, baseURL }) => {
 });
 
 test('visitors can find Events, explore the archive and return to membership', async ({ page }) => {
+  // Hold the clock before the December gatherings so both cards are upcoming.
+  await page.clock.setFixedTime(new Date('2026-12-14T12:00:00-08:00'));
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('/');
@@ -22,19 +24,19 @@ test('visitors can find Events, explore the archive and return to membership', a
   await expect(page.locator('.site-header [aria-current="page"]')).toHaveText(['Events', 'Events']);
   await page.getByRole('link', { name: 'Upcoming gatherings', exact: true }).click();
   await expect(page.locator('#upcoming')).toBeInViewport();
-  await expect(page.locator('.upcoming__status')).toBeVisible();
+  await expect(page.locator('.upcoming__status').first()).toBeVisible();
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('link', { name: 'Add to calendar', exact: true }).click(),
+    page.getByRole('link', { name: 'Add to calendar', exact: true }).first().click(),
   ]);
-  expect(download.suggestedFilename()).toBe('social-pour-2026-11-18.ics');
-  const calendar = await page.request.get('/assets/events/social-pour-2026-11-18.ics');
+  expect(download.suggestedFilename()).toBe('weekdays-2026-12-16-swirl.ics');
+  const calendar = await page.request.get('/assets/events/weekdays-2026-12-16-swirl.ics');
   expect(calendar.ok()).toBe(true);
   const calendarText = await calendar.text();
-  // November is Pacific standard time: the local evening is the next UTC day.
-  expect(calendarText).toContain('DTSTART:20261119T010000Z');
-  expect(calendarText).toContain('DTEND:20261119T040000Z');
-  expect(calendarText).toContain('LOCATION:Wood Family Vineyards');
+  // December is Pacific standard time: the local evening is the next UTC day.
+  expect(calendarText).toContain('DTSTART:20261217T010000Z');
+  expect(calendarText).toContain('DTEND:20261217T030000Z');
+  expect(calendarText).toContain('LOCATION:Swirl on the Square');
   await page.getByRole('link', { name: 'Explore past events', exact: true }).click();
   await expect(page.locator('#past-events')).toBeInViewport();
   const album = page.locator('.event-album summary').last();
@@ -63,4 +65,16 @@ test('event photo stories and membership navigation work without JavaScript', as
   await page.getByRole('link', { name: 'Explore DPC membership', exact: true }).click();
   await expect(page.locator('#circles a[data-join-cta]')).toHaveCount(6);
   await context.close();
+});
+
+test('a gathering drops off the list once it has ended', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-17T09:00:00-08:00'));
+  await page.goto('/events');
+  await expect(page.getByRole('heading', { name: 'Swirl on the Square', exact: true })).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Demitri’s Taverna', exact: true })).toBeVisible();
+  await expect(page.locator('.upcoming__empty')).toBeHidden();
+  await page.clock.setFixedTime(new Date('2026-12-30T09:00:00-08:00'));
+  await page.reload();
+  await expect(page.locator('.next-event:visible')).toHaveCount(0);
+  await expect(page.locator('.upcoming__empty')).toBeVisible();
 });

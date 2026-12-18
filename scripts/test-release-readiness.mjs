@@ -55,6 +55,16 @@ for (const [page, markup] of [
 }
 
 assert.match(home, /Join The Collective/);
+// Newsletter readers land on the homepage: the gift announcement banner must
+// sit above the header and link to /gift, in member-facing gift language only.
+const giftBanner = home.match(/<aside class="gift-banner"[\s\S]*?<\/aside>/)?.[0];
+assert.ok(giftBanner, 'homepage is missing the gift membership banner');
+assert.ok(home.indexOf(giftBanner) < home.indexOf('<header class="site-header"'),
+  'gift banner must sit above the site header');
+assert.match(giftBanner, /<a class="gift-banner__link" href="\/gift">/);
+assert.match(giftBanner, /Gift memberships/);
+assert.doesNotMatch(giftBanner, /gift card|voucher|coupon|discount|credit|worth|value|\$\d/i,
+  'gift banner uses gift-card or pricing language');
 // Brandi retired the availability strip; guard its markup and styles together.
 assert.doesNotMatch(home, /hero__strip/,
   'homepage must not restore the retired membership availability strip');
@@ -221,6 +231,11 @@ assert.doesNotMatch(
 // checklist retains the Decision #37/#58 policy reconciliation before release.
 assert.match(home, /5 Membership Pours per membership month/);
 assert.doesNotMatch(home, /a sixth Pour|for you or a guest|pause by email/i);
+// Pause opened in the member app on December 13. The FAQ (page and JSON-LD)
+// must describe it, not say it is unavailable.
+assert.doesNotMatch(home, /Membership pause is not currently available/);
+assert.equal((home.match(/up to 60 days in any 12 months/g) ?? []).length, 2,
+  'pause FAQ answer must appear in both the page and the JSON-LD');
 assert.doesNotMatch(join, /Membership checkout opens August 1/);
 // Launch-day framing goes stale the moment the founding window closes, and the
 // roster is eight spots, not five. Guard both the page copy and the JSON-LD,
@@ -256,6 +271,7 @@ for (const [page, markup] of [
   ['events.html', await read('events.html')],
   ['terms.html', terms],
   ['privacy.html', privacy],
+  ['member-terms.html', await read('member-terms.html')],
   ['support.html', support],
   ['glass-pickup.html', await read('glass-pickup.html')],
   ['glass-comes-back.html', await read('glass-comes-back.html')],
@@ -331,10 +347,24 @@ assert.match(privacy, /href="\/terms#redemption-mechanics"/,
 assert.match(terms, /The following beverage eligibility rules apply beginning September 22, 2026 at 12:00 AM Pacific Time\./,
   'the reviewed beverage clause must preserve the full-day business start');
 assert.doesNotMatch(terms, /Welcome Kit and Activation Fee|fourteen \(14\) calendar days|\[INSERT IN APP ROADMAP FOR CANCELLATION\]|Founding Annual memberships/);
-assert.match(terms, /Version 3\.1/);
+assert.match(terms, /Version 3\.2/);
 assert.match(terms, /id="sec-11-1"/);
-assert.match(privacy, /Version 4\.10/);
-assert.match(privacy, /Last Updated: November 19, 2026/);
+assert.match(privacy, /Version 4\.11/);
+assert.match(privacy, /Last Updated: December 17, 2026/);
+const giftTerms = await readFile(new URL('../gift-terms.html', import.meta.url), 'utf8');
+assert.match(giftTerms, /<h1 class="lg-title">Gift Membership Purchase Terms<\/h1>/);
+assert.match(giftTerms, /<span>Version 1\.0<\/span><span>Effective December 17, 2026<\/span>/);
+assert.match(giftTerms, /<link rel="canonical" href="https:\/\/www\.downtownpourcollective\.com\/gift-terms">/);
+assert.match(terms, /<span class="lg-sub__n">3\.4<\/span> Gift Memberships/);
+// Member Terms: the version matches the member_terms pin, and Section 2.7 is the Introduction that Terms 11.1 replaces.
+const memberTerms = await readFile(new URL('../member-terms.html', import.meta.url), 'utf8');
+assert.match(memberTerms, /<h1 class="lg-title">Member Terms and Redemption Policy<\/h1>/);
+assert.match(memberTerms, /<span>Version 3\.0<\/span><span>Effective August 1, 2026<\/span>/);
+assert.match(memberTerms, /<link rel="canonical" href="https:\/\/www\.downtownpourcollective\.com\/member-terms">/);
+assert.match(memberTerms, /id="sec-2-7"><span class="lg-sub__n">2\.7<\/span> The Introduction/);
+assert.match(memberTerms, /id="sec-7"><span class="lg-sec__n">7<\/span><span class="lg-sec__t">Service and Safety/);
+assert.doesNotMatch(memberTerms, /First Month Promise|Welcome Kit[^.]*\$49|credit|stored-value balance/i);
+assert.doesNotMatch(terms, /First Month Promise/);
 assert.match(privacy, /Material changes will be communicated at least fourteen \(14\) days/);
 assert.doesNotMatch(privacy, /Effective Date: August 1, 2026/);
 assert.match(privacy, /This sharing is limited to data collected through the Site/);

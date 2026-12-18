@@ -1,0 +1,16 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Downtown Pour Collective//DPC Events//EN
+CALSCALE:GREGORIAN
+BEGIN:VEVENT
+UID:weekdays-20261216-swirl@downtownpourcollective.com
+DTSTAMP:20261212T180000Z
+DTSTART:20261217T010000Z
+DTEND:20261217T030000Z
+SUMMARY:Weekdays with the Collective | Downtown Pour Collective
+LOCATION:Swirl on the Square\, Livermore
+DESCRIPTION:DPC members are welcome to bring a friend. Wednesday\, December 16\, 5 to 7 PM Pacific.
+URL:https://www.downtownpourcollective.com/events
+STATUS:CONFIRMED
+END:VEVENT
+END:VCALENDAR

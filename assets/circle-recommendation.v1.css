@@ -28,3 +28,7 @@
     flex-shrink: 0;
   }
 }
+
+/* On Join the label follows "Cellar" in the code, so a screen reader reads it
+   with Cellar and not after the Tap price. It still shows at the top of the card. */
+.circle-opt__card .circle-recommendation { order: -1; }

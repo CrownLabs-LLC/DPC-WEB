@@ -61,3 +61,9 @@
   .events-invitation .section-wrap { flex-direction: column; align-items: flex-start; gap: 28px; }
   .events-invitation p { font-size: 18px; }
 }
+
+/* Several upcoming gatherings stack in date order. */
+.next-event + .next-event { margin-top: 56px; padding-top: 40px; border-top: 1px solid rgba(196, 163, 90, 0.35); }
+.next-event__format { color: var(--gold); font: 600 14px/1.4 var(--support); letter-spacing: 0.08em; text-transform: uppercase; }
+.next-event__format + h3 { margin-top: 6px; }
+.upcoming__empty { margin-top: 36px; max-width: 49ch; }

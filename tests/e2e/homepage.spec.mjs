@@ -28,6 +28,31 @@ test('mobile Join follows the hero without covering consent or footer links', as
   await expect(bar).toBeHidden();
 });
 
+test('gift membership banner leads to /gift above the header on every screen size', async ({ page, browserName }) => {
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    const banner = page.getByRole('complementary', { name: 'Gift memberships', exact: true });
+    const link = banner.getByRole('link', { name: /Gift memberships are here/ });
+    await expect(link).toBeVisible();
+    await expect(link).toBeInViewport();
+    await expect(link).toHaveAttribute('href', '/gift');
+    await expect(link).toContainText('Give a membership');
+    const bannerBox = await banner.boundingBox();
+    const headerBox = await page.locator('.site-header').boundingBox();
+    expect(bannerBox.y + bannerBox.height).toBeLessThanOrEqual(headerBox.y + 1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+  // WebKit's default keyboard policy uses Option+Tab to include links.
+  const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
+  await page.keyboard.press(tab);
+  await expect(page.locator('.skip-link')).toBeFocused();
+  await page.keyboard.press(tab);
+  const link = page.locator('.gift-banner__link');
+  await expect(link).toBeFocused();
+  expect(await link.evaluate(element => element.matches(':focus-visible'))).toBe(true);
+});
+
 test('FAQ answers open from the keyboard and the old pricing anchor still works', async ({ page }) => {
   await page.goto('/#membership');
   await expect(page.locator('#membership')).toBeInViewport();
@@ -85,7 +110,7 @@ test('without JavaScript the pricing links and all FAQ answers remain usable', a
   await page.goto(baseURL);
   await expect(page.locator('#circles a[data-join-cta]')).toHaveCount(6);
   await page.locator('#faq summary').filter({ hasText: 'Can I pause my membership?' }).click();
-  await expect(page.getByText('Membership pause is not currently available.', { exact: false })).toBeVisible();
+  await expect(page.getByText('You can pause for up to 60 days in any 12 months', { exact: false })).toBeVisible();
   await page.getByRole('link', { name: 'Join annual: Cellar Circle', exact: true }).click();
   await expect(page).toHaveURL(/\/join\?circle=cellar&billing=annual$/);
   await context.close();
