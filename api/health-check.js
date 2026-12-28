@@ -48,6 +48,14 @@ const SEV0_REMINDER_MIN = 30;
 const CHECKOUT_SIGNAL_WINDOW_MIN = 10;
 const OBSERVATION_STALE_MIN = 15;
 const CANARY_TIMEOUT_MS = 3000;
+// A checkout canary probe that times out or cannot connect gets one immediate
+// second try before the run reports the canary as unreachable. Production
+// evidence (Dec 15-17, 2026): every checkout-canary:unreachable alert was a
+// single probe answering in 3.3-4.4s, mostly at the top of the hour, with the
+// next run healthy. One retry absorbs that tail without hiding a real outage:
+// an endpoint that is down fails both tries, and wrong HTTP answers are never
+// retried.
+const CANARY_RETRY_TIMEOUT_MS = 3000;
 const JOIN_URL = 'https://www.downtownpourcollective.com/join';
 // Probed with ?fresh=1 so the check exercises the live RPC rather than a CDN
 // hit: a cached 200 would keep reporting healthy through a grant regression
@@ -57,10 +65,12 @@ const LEGAL_VERSIONS_URL = 'https://www.downtownpourcollective.com/api/legal-ver
 const LEGAL_VERSION_KEYS = ['tos', 'privacy', 'memberTerms', 'autoRenewalTerms'];
 const CHECKOUT_ENDPOINT = 'https://ebiuspbgzggrdiaswpcc.supabase.co/functions/v1/circle-checkout';
 // End-to-end budget: every probe, Stripe SDK retries included, is raced
-// against a 4s wall clock and they run concurrently; the Sentry start overlaps
-// gathering, and the final check-in is capped at 1.5s. Worst case is the
-// alerting run — gather 4s, throttle read 2s, alert send 4s, alert record 2s,
-// evidence append 5s, gap append 3s, Sentry finish 1.5s = 21.5s. The run sends
+// against a 4s wall clock and they run concurrently; a checkout canary probe
+// that times out gets one more 3s try, so gathering is bounded at 6s. The
+// Sentry start overlaps gathering, and the final check-in is capped at 1.5s.
+// Worst case is the alerting run — gather 6s, throttle read 2s, alert send 4s,
+// alert record 2s, evidence append 5s, gap append 3s, Sentry finish 1.5s =
+// 23.5s. The run sends
 // at most once: the evidence-failure notify is skipped whenever the main send
 // was attempted, succeeded or not. That sits inside the 30s maxDuration in
 // vercel.json with headroom, and the combined-failure contract test pins it.
@@ -386,16 +396,16 @@ async function gatherProblems(
   const warnings = [];
   const states = new Map();
   const probeDiagnostics = [];
-  async function readProbe(url, options, component, stage, label) {
+  async function readProbe(url, options, component, stage, label, { attempt, timeoutMs = CANARY_TIMEOUT_MS } = {}) {
     const started = performance.now();
-    const detail = { component, stage };
+    const detail = { component, stage, ...(attempt ? { attempt } : {}) };
     try {
       const result = await withTimeout(
         fetch(url, options).then(async (response) => {
           Object.assign(detail, responseDiagnostics(response));
           Object.assign(detail, sanitizeDiagnostics({ failure_kind: response.headers.get('x-dpc-failure-kind') }));
           return { response, body: await response.text() };
-        }), CANARY_TIMEOUT_MS, label,
+        }), timeoutMs, label,
       );
       try {
         const parsed = JSON.parse(result.body);
@@ -487,14 +497,29 @@ async function gatherProblems(
   jobs.push((async () => {
     try {
       // Settle every bounded probe so one fast failure cannot discard the
-      // other probes' diagnostic evidence from this run.
-      const probeResults = await Promise.allSettled([
-        readProbe(JOIN_URL, { headers: { 'cache-control': 'no-cache' } }, 'checkout', 'join_page', 'join page canary'),
-        readProbe(CHECKOUT_ENDPOINT, { method: 'OPTIONS' }, 'checkout', 'options', 'checkout OPTIONS canary'),
-        readProbe(CHECKOUT_ENDPOINT, {
+      // other probes' diagnostic evidence from this run. A probe that timed
+      // out or could not connect is tried once more (see
+      // CANARY_RETRY_TIMEOUT_MS); each try is recorded with its attempt
+      // number. Only answered responses are judged below, so a retry can
+      // never turn a wrong HTTP answer into a healthy one.
+      const canaryProbes = [
+        [JOIN_URL, { headers: { 'cache-control': 'no-cache' } }, 'checkout', 'join_page', 'join page canary'],
+        [CHECKOUT_ENDPOINT, { method: 'OPTIONS' }, 'checkout', 'options', 'checkout OPTIONS canary'],
+        [CHECKOUT_ENDPOINT, {
           method: 'POST', headers: { 'content-type': 'application/json' }, body: '{',
-        }, 'checkout', 'validation', 'checkout invalid-request canary'),
-      ]);
+        }, 'checkout', 'validation', 'checkout invalid-request canary'],
+      ];
+      let probeResults = await Promise.allSettled(
+        canaryProbes.map((args) => readProbe(...args, { attempt: 1 })),
+      );
+      if (probeResults.some((result) => result.status === 'rejected')) {
+        probeResults = await Promise.all(probeResults.map((result, index) => (
+          result.status === 'fulfilled'
+            ? result
+            : readProbe(...canaryProbes[index], { attempt: 2, timeoutMs: CANARY_RETRY_TIMEOUT_MS })
+              .then((value) => ({ status: 'fulfilled', value }), (reason) => ({ status: 'rejected', reason }))
+        )));
+      }
       const failed = probeResults.find((result) => result.status === 'rejected');
       if (failed) throw failed.reason;
       const [joinProbe, optionsProbe, invalidProbe] = probeResults.map((result) => result.value);
